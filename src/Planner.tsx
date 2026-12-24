@@ -1,4 +1,6 @@
 import { routeRequest } from './routeRequest.ts'
+import { PlaceHints, Distance, useSuggestions, type Hint } from './PlaceHints.tsx'
+import { originFor, relativeTo, type SearchOrigin } from './searchOrigin.ts'
 import { tr, english, language, savedLabel, displayName, placeLabel, matchReason } from './language.ts'
 import { useEffect, useMemo, useRef, useState, useLayoutEffect, type RefObject } from 'react'
 import {
@@ -23,7 +25,7 @@ import { aliasKey, type Favorite } from './favorites.ts'
 import { samePoint, suggestions } from './shortcuts.ts'
 import { plannerDraftText, plannerInput } from './plannerInput.ts'
 import type { PlaceCandidate } from './placeMatch.ts'
-import { TransportTabs, type TravelMode } from './RoadPreview.tsx'
+import { TransportTabs, type TravelMode, type TransitView } from './RoadPreview.tsx'
 import { VoiceControl } from './VoiceControl.tsx'
 import './planner-v2.css'
 import { PlaceIcon, placeName } from './FavoritePlaces.tsx'
@@ -67,6 +69,8 @@ export function Planner({
   recentIds,
   onConfirmFavorite,
   onRoad,
+  transitSwitch,
+  mapOrigin,
   onAsk,
   utterance,
   onManagePlaces,
@@ -103,7 +107,9 @@ export function Planner({
   favorites: Favorite[]
   recentIds?: string[]
   onConfirmFavorite?: (favorite: Favorite) => void
-  onRoad: (from: Point, to: Point, mode: 'car' | 'walk') => void
+  onRoad: (from: Point, to: Point, mode: 'car' | 'walk', transit?: TransitView) => void
+  transitSwitch?: TransitView | 'query'
+  mapOrigin?: SearchOrigin
   onAsk?: (question: string) => void
   utterance?: string
   onManagePlaces?: (label?: string) => void
@@ -132,17 +138,23 @@ export function Planner({
   onDemo: () => void
 }) {
   const restore = initial === 'search' ? draft?.current : undefined
+  const [activation] = useState(() => restore && transitSwitch)
+  const previousTab = activation !== 'query' ? activation : undefined
   const seedTrip = base ?? (initial === 'results' ? choices[0]?.journey : undefined)
   // Two new addresses should never inherit the origin of the open trip.
   const seed = utterance
     ? [undefined, undefined]
     : [historyPoint(seedTrip?.from), historyPoint(seedTrip?.to)]
   const [pref, setPref] = useState(restore?.pref ?? (initial === 'search' ? saved : current))
-  const [directOnly, setDirectOnly] = useState(initial === 'results' && directBatch)
-  const [lookupId, setLookupId] = useState(restoredLookup?.id ?? freshListId)
-  const [savedAt, setSavedAt] = useState<number | undefined>(restoredLookup?.opened)
-  const [replayedAt, setReplayedAt] = useState(restoredLookup?.opened)
-  const [extra, setExtra] = useState<Result[] | null>(null)
+  const [directOnly, setDirectOnly] = useState(
+    previousTab?.directOnly ?? (initial === 'results' && directBatch),
+  )
+  const [lookupId, setLookupId] = useState(previousTab?.lookupId ?? restoredLookup?.id ?? freshListId)
+  const [savedAt, setSavedAt] = useState<number | undefined>(
+    previousTab?.savedAt ?? restoredLookup?.opened,
+  )
+  const [replayedAt, setReplayedAt] = useState(previousTab?.replayedAt ?? restoredLookup?.opened)
+  const [extra, setExtra] = useState<Result[] | null>(previousTab?.extra ?? null)
   const firstText = initial === 'search' ? utterance?.trim() : undefined
   const [spokenRoute] = useState(() => {
     if (!firstText || demoMode || !contact) return
@@ -195,14 +207,30 @@ export function Planner({
   }, [saved])
   // An opened result list follows changes from other tabs. A new query owns its results.
   const [localResults, setResults] = useState<Result[] | null | undefined>(
-    initial === 'search' ? null : undefined,
+    previousTab?.results ?? (initial === 'search' ? null : undefined),
   )
   const results = localResults === undefined ? choices : localResults
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => request.current?.abort(), [])
-  const showing = results !== null
+  const [tabQuery, setTabQuery] = useState(activation === 'query')
+  const showing = results !== null || tabQuery
+  // One explicit Transit click from a walk/drive without a transit list.
+  // Allow React to tear down a test mount before dispatching the request.
+  useEffect(() => {
+    if (activation !== 'query') return
+    let active = true
+    queueMicrotask(() => {
+      if (active)
+        void query().finally(() => {
+          if (active) setTabQuery(false)
+        })
+    })
+    return () => {
+      active = false
+    }
+  }, [])
   useLayoutEffect(() => {
     const region = block.current?.closest('.sheetBody, .plannerScroll')
     region?.scrollTo(0, 0)
@@ -231,6 +259,8 @@ export function Planner({
   }, [editSignal])
   function invalidate(keepSelection = false) {
     request.current?.abort()
+    setInspectId(undefined)
+    setInspected(undefined)
     pendingMatches.current = undefined
     setBusy(false)
     setHits(null)
@@ -446,6 +476,27 @@ export function Planner({
     () => plannerInput(raw, favorites, unresolved, originSet, recentIds, pickedStart),
     [raw, favorites, unresolved, originSet, recentIds, pickedStart],
   )
+  const postcode = /^3\d{2,3}$/.test(raw.trim())
+  const canSuggest =
+    !showing &&
+    !busy &&
+    !hits &&
+    !!find &&
+    !spokenFields[focused] &&
+    unresolved === focused &&
+    (postcode || (shortcut.kind === 'address' && shortcut.term === raw.trim()))
+  const origin = useMemo(
+    () => originFor(points[1 - focused], focused, mapOrigin),
+    [points, focused, mapOrigin],
+  )
+  const hints = useSuggestions(
+    !showing && !!contact && !demoMode,
+    canSuggest ? raw : '',
+    points[1 - focused],
+    favorites,
+    recentPlaces,
+    origin,
+  )
   useEffect(() => {
     if (!draft || showing) return
     // Keep the resolved point and a privacy flag, never the alias or the command.
@@ -530,24 +581,32 @@ export function Planner({
       savedAt && results ? rank(results, pref, demo ? DEMO_NOW : savedAt).best?.r.journey : undefined,
     [savedAt, results, pref, demo],
   )
+  // Hover and keyboard preview are ephemeral. The saved trip changes only on click.
+  const [inspectId, setInspectId] = useState<string>()
+  const [inspected, setInspected] = useState<string>()
+  useEffect(() => {
+    if (!inspectId) {
+      setInspected(undefined)
+      return
+    }
+    const timer = window.setTimeout(() => setInspected(inspectId), 110)
+    return () => window.clearTimeout(timer)
+  }, [inspectId])
   const preview =
-    ranked?.best?.r.journey ?? capturedBest ?? (savedAt ? ranked?.warnings[0]?.r.journey : undefined)
-  // The same top result drives both the list badge and the line on the map.
+    ranked?.ordered.find((item) => item.r.journey.id === inspected)?.r.journey ??
+    ranked?.best?.r.journey ??
+    capturedBest ??
+    (savedAt ? ranked?.warnings[0]?.r.journey : undefined)
+  // Leaving the list restores the top route, including its original departure.
   // A change in vehicle evidence need not recenter an unchanged route.
   useLayoutEffect(() => {
     if (!showing || !onPreview) return
     onPreview({ journey: preview, lookupId, busy, pins: { points, focused: 1, result: true } })
     return () => onPreview(undefined)
   }, [showing, preview?.id, points, onPreview, lookupId, busy])
-  if (ranked) {
-    const { ordered, warnings, best, direct } = ranked
-    const hasDirectSearch = extra !== null || directOnly
-    const choose = (row: (typeof ordered)[number]) =>
-      onPick(row.r, merged, pref, directOnly, lookupId, replayedAt ? pendingQuestion : undefined)
-    const limited = directOnly && pref.mode !== 'direct'
-    const waiting = pref.mode === 'direct' && !direct
-    return (
-      <div className="choiceList" ref={block}>
+  if (ranked || tabQuery) {
+    const header = (
+      <>
         {demo && contact && !home && (
           <a href={'?view=plan&lang=' + language} className="demoPlannerLink">
             <span>{tr('Demo', '演示')}</span>
@@ -560,6 +619,7 @@ export function Planner({
             className="link backLink"
             onClick={() => {
               invalidate()
+              setTabQuery(false)
               setExtra(null)
               setResults(null)
               setPref(saved)
@@ -573,28 +633,74 @@ export function Planner({
             ? endpointLabels(points[0], points[1]).join(' → ')
             : fields.map(short).join(' → ')}
         </h3>
+        <TransportTabs
+          mode="transit"
+          onMode={(next) => {
+            if (next === 'transit') return
+            const [from, to] = points
+            if (!from || !to) return
+            invalidate()
+            onRoad(
+              from,
+              to,
+              next,
+              results
+                ? {
+                    results,
+                    extra,
+                    directOnly,
+                    pref,
+                    lookupId,
+                    savedAt,
+                    replayedAt,
+                    privatePicks: picks.map((p) => p.private),
+                    tramOnly,
+                    question: pendingQuestion ?? previousTab?.question,
+                  }
+                : undefined,
+            )
+          }}
+        />
+      </>
+    )
+    if (!ranked)
+      return (
+        <div className="choiceList" ref={block}>
+          {header}
+          <p className="roadPending" role="status">
+            <LoaderCircle size={17} className="spin" aria-hidden />
+            {tr('Finding transit routes…', '正在查询公交路线…')}
+          </p>
+        </div>
+      )
+    const { ordered, warnings, best, direct } = ranked
+    const hasDirectSearch = extra !== null || directOnly
+    const choose = (row: (typeof ordered)[number]) =>
+      onPick(
+        row.r,
+        merged,
+        pref,
+        directOnly,
+        lookupId,
+        replayedAt ? (pendingQuestion ?? previousTab?.question) : undefined,
+      )
+    const limited = directOnly && pref.mode !== 'direct'
+    const waiting = pref.mode === 'direct' && !direct
+    return (
+      <div className="choiceList" ref={block}>
+        {header}
         {replayedAt && (
           <p className="replayInfo" role="status">
             {demo
               ? lookupTime(replayedAt, Date.now()) + tr(' searched', '查过')
               : day(replayedAt) + ' ' + time(replayedAt) + tr(' search', ' 的查询')}
-            {pendingQuestion
+            {(pendingQuestion ?? previousTab?.question)
               ? tr(' · Select a service to ask about it', ' · 请先选择要问的班次')
               : !online
                 ? tr(' · Saved options, offline', ' · 离线查看原方案')
                 : tr(' · Original search', ' · 未重新查路')}
           </p>
         )}
-        <TransportTabs
-          mode="transit"
-          onMode={(next) => {
-            if (next === 'transit') return
-            invalidate()
-            setMode(next)
-            setChanging(false)
-            setResults(null)
-          }}
-        />
         {(!savedAt || !warnings.length) && (!best || limited || pref.mode === 'direct') && (
           <div className="resultsInfo" aria-live="polite">
             {!best
@@ -653,6 +759,7 @@ export function Planner({
             item={item}
             active={base?.id === item.r.journey.id}
             best={ordered.length > 1 && best === item}
+            inspect={home ? setInspectId : undefined}
             onClick={() => choose(item)}
           />
         ))}
@@ -734,6 +841,12 @@ export function Planner({
     other.term.toLowerCase() !== shortcut.term.toLowerCase()
       ? other.term
       : undefined
+  const items = hints.items
+  const hasHints = items.length > 0
+  function chooseHint(item: Hint) {
+    select(focused, item.point, item.favoriteId, item.kind === 'recent')
+    if (!fields[1 - focused]) input.current[1 - focused]?.focus({ preventScroll: true })
+  }
   const findLabel = otherTerm
     ? tr('Find both places', '查找两个地点')
     : ready
@@ -874,7 +987,12 @@ export function Planner({
   }
   const needsLocation = points.some((p) => p?.name === '上次定位')
   return (
-    <div className={'planner' + (destinationFirst ? ' pickDestination' : '')} ref={block}>
+    <div
+      className={
+        'planner' + (destinationFirst ? ' pickDestination' : '') + (hasHints ? ' hasHints' : '')
+      }
+      ref={block}
+    >
       {needsLocation && (
         <div className="planHead">
           <strong>{tr('Check the original locations', '核对上次的起终点')}</strong>
@@ -935,6 +1053,13 @@ export function Planner({
                       }
                       enterKeyHint={spokenFields[i] || otherTerm ? 'next' : 'search'}
                       autoComplete="off"
+                      aria-autocomplete="list"
+                      aria-controls={hasHints && focused === i ? 'tripkeep-places' : undefined}
+                      aria-activedescendant={
+                        hasHints && focused === i && hints.active >= 0
+                          ? 'hint-' + hints.active
+                          : undefined
+                      }
                       aria-label={i ? tr('Destination', '终点') : tr('Start', '起点')}
                       aria-description={points[i]?.detail}
                       value={points[i] ? displayName(f) : f}
@@ -946,6 +1071,7 @@ export function Planner({
                       }}
                       onChange={(e) => edit(i, e.target.value)}
                       onKeyDown={(e) => {
+                        if (hasHints && i === focused && hints.keyboard(e, chooseHint)) return
                         if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
                         e.preventDefault()
                         submit()
@@ -987,7 +1113,10 @@ export function Planner({
             </button>
           )}
         </div>
-        {needsLocation && (
+        {hasHints && (
+          <PlaceHints items={items} active={hints.active} origin={origin} select={chooseHint} />
+        )}
+        {needsLocation && !hasHints && (
           <p className="oldLocation">
             {tr(
               'Previous location is where you searched last time. Select the start and tap My location to update it.',
@@ -1002,6 +1131,7 @@ export function Planner({
               {savedLabel(shortcut.place.label)}
               <small>{placeName(shortcut.place.point)}</small>
             </span>
+            {!demoMode && <Distance origin={origin} point={shortcut.place.point} />}
             <ChevronRight size={16} />
           </button>
         )}
@@ -1056,6 +1186,7 @@ export function Planner({
                     !candidate.point.name.includes(' · ') ||
                     candidate.point.detail) && <small>{placeName(candidate.point)}</small>}
                 </span>
+                {!demoMode && <Distance origin={origin} point={candidate.point} />}
                 <ChevronRight size={16} aria-hidden />
               </button>
             ))}
@@ -1119,7 +1250,7 @@ export function Planner({
               {tr('.', '」。')}
             </p>
           ))}
-        {shortcut.kind === 'help' && (
+        {shortcut.kind === 'help' && !hasHints && (
           <p className="disclosure" role="status">
             {shortcut.message}
           </p>
@@ -1151,25 +1282,45 @@ export function Planner({
             }}
           />
         )}
-        {!hits?.length && !unavailable && !demoMode && shortcut.kind === 'address' && (
-          <p role="status" className="lookupConsent">
-            {tr('Search Transitous for “', '向 Transitous 查询「')}
-            <b>
-              {otherTerm
-                ? (unresolved === 0 ? [shortcut.term, otherTerm] : [otherTerm, shortcut.term]).join(
-                    tr('” and “', '」和「'),
-                  )
-                : shortcut.term}
-            </b>
-            {tr('”', '」')}
-          </p>
-        )}
+        {!hits?.length &&
+          !unavailable &&
+          !demoMode &&
+          shortcut.kind === 'address' &&
+          (!hasHints || otherTerm) && (
+            <p role="status" className="lookupConsent">
+              {tr('Search Transitous for “', '向 Transitous 查询「')}
+              <b>
+                {otherTerm
+                  ? (unresolved === 0 ? [shortcut.term, otherTerm] : [otherTerm, shortcut.term]).join(
+                      tr('” and “', '」和「'),
+                    )
+                  : shortcut.term}
+              </b>
+              {tr('”', '」')}
+            </p>
+          )}
         {!hits?.length &&
           (shortcut.kind === 'point' ||
             (!unavailable && (ready || shortcut.kind === 'address' || busy))) && (
-            <button type="button" onClick={() => submit(true)} className="primary wide" disabled={busy}>
+            <button
+              type="button"
+              aria-label={hasHints ? findLabel : undefined}
+              onClick={() => submit(true)}
+              className="primary wide"
+              disabled={busy}
+            >
               {busy ? <LoaderCircle size={18} className="spin" /> : <Search size={18} />}
-              {busy ? tr('Searching…', '正在查询…') : findLabel}
+              {busy ? (
+                tr('Searching…', '正在查询…')
+              ) : hasHints && !otherTerm ? (
+                <span>
+                  {tr('Search Transitous for “', '向 Transitous 查询「')}
+                  {raw.trim()}
+                  {tr('”', '」')}
+                </span>
+              ) : (
+                findLabel
+              )}
             </button>
           )}
       </form>
@@ -1180,9 +1331,12 @@ export function Planner({
       )}
       {hits?.length ? (
         <>
-          <h4>
-            {tr('Choose a ', '请选择')}
-            {target}
+          <h4 className="matchHeading">
+            <span>
+              {tr('Choose a ', '请选择')}
+              {target}
+            </span>
+            {!demoMode && <small>{relativeTo(origin)}</small>}
           </h4>
           {hits.map((p, i) => (
             <button className="listItem" key={i} onClick={() => chooseMatch(p)}>
@@ -1193,6 +1347,7 @@ export function Planner({
                 {displayName(p.name)}
                 <small>{p.detail || [p.lat.toFixed(4), p.lon.toFixed(4)].join(', ')}</small>
               </span>
+              {!demoMode && <Distance origin={origin} point={p} />}
               <ChevronRight />
             </button>
           ))}

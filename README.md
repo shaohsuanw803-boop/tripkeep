@@ -30,12 +30,24 @@ Saved places and recent trips belong to the browser profile, host and port used 
 
 1. Open the [Melbourne planner](http://127.0.0.1:4188/?view=plan&lang=en). Type a street address, station, landmark or suburb in **From** and **To**. Saved places work in either field. You can also grant location access for your starting point.
 2. Choose **Find both places** for two new addresses. Pick each match from the numbered list or the map. If the name is missing or the wrong entrance comes up, use **Choose on map**, move the pin to the entrance and confirm the endpoint. Selecting a point never starts a trip.
-3. Choose **Transit**, **Drive** or **Walk** and run the search. Open a route to review it. **Recent trips** saves the preview before navigation. On return, **Resume trip** reopens the service and stops you selected, even if you have moved.
+3. Choose **Transit**, **Drive** or **Walk** and confirm the first search. Once results are open, each mode uses the same two places with one tap. **Recent trips** saves a preview before navigation. **Resume trip** reopens your selected service and stops, even if you have moved.
 4. Tap the cat and ask “How do I get from 328 Swanston Street to 180 St Kilda Road?” Check Melbourne VIC 3000 and Southbank VIC 3006 before requesting a route. On a selected transit trip, ask “How long does it take?”, “Where do I get off?” or “How many stops?” The app separates the planned stop count from progress it cannot verify.
 
 [Planner](docs/v25/new-planner.png) · [Address matches](docs/v25/new-found2.png) · [Transit results](docs/v25/suburban-routes.png) · [Boarding details](docs/v25/suburban-boarding.png) · [Walking](docs/v25/pin-walk.png) · [Driving](docs/v25/pin-drive.png) · [Desktop](docs/v25/new-desktop.png)
 
 Transitous supplies route options, timetables and stops. The separate Transport Victoria connection can add updates for a matched service. Address search, route planning and saved trips work without that token. The cat reads that itinerary locally in the selected app language. Optional cloud help can interpret a masked request. It cannot invent services or change the trip. A scheduled gap of an hour or more appears as time **between services**, including the transfer walk. This keeps very long overnight connections visible even if they arrive first.
+
+### Try the new search in 2.6
+
+Set **Start** to **University of Melbourne**. Type `dogland` in **Destination**. Pick **Docklands · VIC 3008** or press ↓ then Enter. The 2.6 km estimate is a straight line to the suburb centre. For a specific address, choose the online search or set a pin. Pick **Find transit routes** once, then switch to **Drive**, **Walk** and back to **Transit**. The original list is available again without another transit request while it remains in this comparison.
+
+The list shows up to four matches. Exact public names and postcodes take priority over partial public matches. Nearby results come first within similar groups. Distances use the other endpoint when you have selected one. Otherwise they use an existing location fix or the map centre. The heading names the reference. Typing searches the local catalogue without prompting for location access or sending the fragment to a geocoder. Map tiles can still load for the visible area.
+
+On desktop, hover over another transit option or use Tab to preview it on the map. Click to choose the trip. Hover over the cat to see [one wink](docs/v26/wink.png). Reduced motion keeps the cat still.
+
+[Phone suggestions](docs/v26/search.png) · [Transit](docs/v26/transit.png) · [Drive](docs/v26/drive.png) · [Walk](docs/v26/walk.png)
+
+The interaction design draws on Google’s [Maps search help](https://support.google.com/maps/answer/3092445?hl=en), [directions guide](https://support.google.com/maps/answer/144339?hl=en) and [autocomplete distance reference](https://developers.google.com/maps/documentation/places/web-service/place-autocomplete). Tripkeep uses its own interface, a local search catalogue and Transitous routes. No Google API key is required.
 
 ### What the live checks covered
 
@@ -43,6 +55,7 @@ On 24 December 2026, a clean Edge profile in the Melbourne time zone ran these c
 
 | Check | Observed result |
 | --- | --- |
+| University of Melbourne → Docklands in 2.6 | `dogland` suggested Docklands, VIC 3008. It measured 2.6 km in a straight line. Driving returned 3.88 km and 5 min without traffic. Walking returned 3.26 km and 45 min. Transit → Drive → Walk → Transit used three requests with identical endpoints. The original transit list reopened on the last tap. |
 | [An English request for two addresses](docs/v25/new-agent.png) | The cat drafted 328 Swanston Street → 180 St Kilda Road in 66 ms. Address lookup waited for confirmation. The chosen Melbourne and Southbank matches returned four transit routes. On Tram 16, the cat identified Stop 14 in 26 ms. |
 | Queen Victoria Market → Chadstone Shopping Centre | The search returned four options. For Tram 59 → Tram 75 → Bus 903, the answer listed both changes and their boarding stops. Reopening the selected trip sent no new route request. |
 | Two inner-city pins | The walking preview showed 1.73 km and 25 min. Driving showed 2.31 km and 3 min, excluding traffic. The saved driving route reopened without recalculation. |
@@ -99,6 +112,7 @@ Open the [voice report](docs/v24/voice-check.html) locally for both passes, the 
 | --- | --- |
 | Hear about a changed departure | [Transport Victoria adapter](server/victoria.ts) decodes GTFS Realtime with official bindings. [Service-day checks](src/serviceIdentity.ts) and [alert receipts](src/useAlerts.ts) handle stale reports, minute-to-minute changes and corrections across tabs. |
 | Find any two endpoints | [The planner](src/Planner.tsx) pairs address matches with numbered map pins. The [map picker](src/PointPicker.tsx) accepts a coordinate even if the address is missing. [Browser tests](tests/livePlanner.browser.mjs) cover swapped places, cancelled searches and private labels. |
+| Show local suggestions while typing | [A search worker](src/placeSearch.worker.ts) uses [MiniSearch](src/placeCatalogue.ts) for prefix and typo matching. [Turf](src/searchOrigin.ts) measures straight-line distance. [Browser tests](tests/mapSearch.browser.mjs) verify keyboard control, delayed responses, endpoint reuse and request counts. |
 | Ask for directions in English | [Request handling](src/routeRequest.ts) drafts reviewable fields. [Trip answers](src/tripAnswers.ts) use the selected schedule and verified updates. [Tests](tests/livePlanner.test.ts) cover ordinary English questions, bilingual commands and long transfers. |
 | Check the tram in front of you | [Stop checks](src/waiting.ts) require the original stop, mode and a later alighting stop. The [ride guide](src/RideBubble.tsx) distinguishes stop numbers, the headsign and the rider’s alighting stop. The [panel](src/WaitingPanel.tsx) rechecks the selected service before switching. [Browser fixtures](tests/next.browser.mjs) cover a newly skipped stop and backing out. |
 | Understand a mixed-language request | [Local-first interpreter](src/hybrid.ts) replaces recognised places with temporary IDs. An optional [loopback bridge](server/gateway.ts) accepts one narrow [intent schema](src/cloudContract.ts). No model can supply a route or departure time. |

@@ -1,4 +1,5 @@
 import { tr } from './language.ts'
+import { stopLabel } from './stopNames.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Map as GLMap, StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -8,6 +9,8 @@ import {
   Plus,
   MapPin,
   TrainFront,
+  CarFront,
+  Footprints,
   Bus,
   TramFront,
   LocateFixed,
@@ -19,6 +22,7 @@ import { landmarks, locationLabel } from './places.ts'
 import { demoMode } from './scope.ts'
 import { PointPicker } from './PointPicker.tsx'
 import type { MapSearch } from './Planner.tsx'
+import { centre, type SearchOrigin } from './searchOrigin.ts'
 import { accessGaps, type RoadRoute } from './road.ts'
 import { WebMercatorViewport, fitBounds } from '@math.gl/web-mercator'
 import { bbox } from '@turf/bbox'
@@ -207,12 +211,14 @@ export default function MapView({
   search,
   expanded,
   onPick,
+  onReference,
   unfocus,
 }: {
   landing?: boolean
   previewOnly?: boolean
   search?: MapSearch
   expanded?: boolean
+  onReference?: (value: SearchOrigin) => void
   onPick?: (p: Point, index?: number) => void
   unfocus?: () => void
   journey?: Journey
@@ -231,6 +237,20 @@ export default function MapView({
     small = w < 600 || h < 490
   const paths = useMemo(() => j?.legs.map(line) ?? [], [j])
   const options = search?.matches ?? search?.options
+  // Keep the distance origin stable while the map is fitting matches.
+  // A one-off location expires with the blue dot. No location request here.
+  const lastCentre = useRef<SearchOrigin>(centre)
+  const [lon, lat] = view.center
+  const useViewport = !options?.length && !j && !road
+  useEffect(() => {
+    if (useViewport) lastCentre.current = { source: 'map', point: { lon, lat } }
+    if (me) {
+      onReference?.({ source: 'location', point: me })
+      return
+    }
+    const update = window.setTimeout(() => onReference?.(lastCentre.current), 90)
+    return () => clearTimeout(update)
+  }, [lon, lat, useViewport, me, onReference])
   const active = search?.points
   const fitted = useMemo<View>(() => {
     if (road) return fit([...road.path, coords(road.from), coords(road.to)], w, h, small)
@@ -249,6 +269,7 @@ export default function MapView({
     if (options?.length) return fit(options.map(coords), w, h, small)
     const known = active?.filter((p): p is Point => !!p) ?? []
     if (known.length === 2) return fit(known.map(coords), w, h, small)
+    if (known.length === 1 && small && h < 320) return { center: coords(known[0]), zoom: 14 }
     if (
       known.length === 1 &&
       (known[0].lat < -37.833 ||
@@ -411,7 +432,7 @@ export default function MapView({
         setMe(p)
         jump({ center: coords(p), zoom: 15 })
         locate(
-          j
+          j || road
             ? tr('Located. Your route is unchanged.', '已定位，原路线未改变')
             : previewOnly
               ? tr('Location found', '已定位')
@@ -433,6 +454,20 @@ export default function MapView({
     Math.abs(fitted.zoom - view.zoom) > 0.01 ||
     Math.hypot(...project(fitted.center).map((p, i) => p - size[i] / 2)) > 4
   const roadPoints = road?.path.map((p) => project(p).join(',')).join(' ')
+  // Keep the provider duration visible when the directions sheet is folded.
+  // Use a visible section of the line, clear of both endpoint labels and controls.
+  const roadLabel = (() => {
+    if (!road || !roadPoints) return
+    const a = project(coords(road.from)),
+      b = project(coords(road.to))
+    for (const fraction of [0.5, 0.38, 0.62]) {
+      const [left, top] = project(road.path[Math.floor((road.path.length - 1) * fraction)])
+      if (top < 82 || top > h - 64 || left < 28 || left > w - 38) continue
+      if ([a, b].some(([x, y]) => Math.abs(x - left) < 230 && Math.abs(y - top) < 62)) continue
+      return { left, top }
+    }
+  })()
+  const RoadIcon = road?.mode === 'car' ? CarFront : Footprints
   const slots: XY[] = []
   const selected = options?.length ? [] : [j?.from ?? active?.[0], j?.to ?? active?.[1]]
   const pointCount = selected.filter(Boolean).length
@@ -613,6 +648,17 @@ export default function MapView({
           />
         </svg>
       )}
+      {road && roadLabel && (
+        <span
+          className={'routeTag roadTime ' + road.mode + (roadLabel.left < w / 2 ? ' onRight' : '')}
+          style={roadLabel}
+          aria-hidden
+        >
+          <RoadIcon size={16} />
+          {Math.ceil(road.duration / 60)}
+          {tr(' min', ' 分钟')}
+        </span>
+      )}
       {j && (
         <>
           <svg className="lines" width="100%" height="100%" aria-hidden>
@@ -689,7 +735,7 @@ export default function MapView({
               (l, i) =>
                 i < rides.length - 1 && (
                   <div className="transferLabel" style={position(l.to)} key={i}>
-                    {short(l.to.name)}
+                    {stopLabel(l.to.name, l.mode)}
                   </div>
                 ),
             )}
@@ -720,6 +766,7 @@ export default function MapView({
           <div key={i} className={i ? 'endTag' : 'startTag'} style={pos}>
             {i ? <MapPin size={40} fill="#ef543e" color="#fff" /> : <i />}
             <span
+              hidden={!j && !road && pointCount === 1 && h < 228}
               style={{
                 ...(centered
                   ? {

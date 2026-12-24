@@ -104,8 +104,8 @@ summary:focus-visible {
 }
 .catWave {
   position: absolute;
-  bottom: 5px;
-  right: 0;
+  bottom: 2px;
+  right: -2px;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -124,14 +124,6 @@ summary:focus-visible {
 }
 .catWave i:nth-child(2) {
   height: 9px;
-}
-:where(.guideButton, .askThis, .voiceAction) img {
-  transition: transform 0.19s ease;
-}
-@media (hover: hover) {
-  :where(.guideButton, .askThis, .voiceAction):hover img {
-    transform: translateY(-2px) rotate(-5deg);
-  }
 }
 .app:has(.miniIsland.onMap) .discoveryBar .searchPill {
   visibility: hidden;
@@ -931,8 +923,8 @@ dialog.sheet-results .dialogTitle .iconBtn:focus-visible {
   color: var(--brand-dark);
   white-space: nowrap;
 }
-.searchPill .guideButton:hover {
-  background: var(--sprout);
+.app .searchPill .guideButton:hover {
+  background: transparent;
 }
 @media (max-width: 365px) {
   .app .searchPill .guideButton {

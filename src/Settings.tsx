@@ -273,6 +273,28 @@ export function Settings({
       <details className="sources">
         <summary>{tr('Map data and privacy', '地图来源与隐私')}</summary>
         <p className="muted">
+          {tr('Local suggestions use adapted data from ', '本地地点建议使用以下来源的整理数据 ')}
+          <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">
+            GeoNames
+          </a>
+          {tr(' and the ', ' 和 ')}
+          <a
+            href="https://opendata.transport.vic.gov.au/dataset/public-transport-lines-and-stops"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Department of Transport and Planning, Victoria
+          </a>
+          {' ('}
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+            CC BY 4.0
+          </a>
+          {tr(
+            '). Suggestion distances are straight lines. Suburb pins mark approximate centres.',
+            '）。建议显示的是直线距离，地区标记为大致中心。',
+          )}
+        </p>
+        <p className="muted">
           {tr('Routes use', '在线查路使用')}{' '}
           <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer">
             Transitous · Transport Victoria
@@ -323,7 +345,7 @@ export function Settings({
           </a>
         )}
       </details>
-      <p className="appVersion">Tripkeep · 2.5.0</p>
+      <p className="appVersion">Tripkeep · 2.6.0</p>
     </>
   )
 }

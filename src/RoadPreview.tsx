@@ -3,14 +3,29 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, CarFront, Footprints, LoaderCircle, TrainFront } from 'lucide-react'
 import { accessGaps, roadPlan, type RoadMode, type RoadRoute } from './road.ts'
 import type { CaptureLookup, Lookup } from './lookup.ts'
-import { historyPoint } from './places.ts'
+import { historyPoint, endpointLabels } from './places.ts'
 import { day, time } from './utils.ts'
 import { roadSample } from './roadSamples.ts'
-import type { Point } from './types.ts'
+import type { Point, Result } from './types.ts'
+import type { Preference } from './ranking.ts'
 import './road-preview.css'
 
 export type TravelMode = 'transit' | RoadMode
+// An open result list belongs to this comparison, not to a persisted road trip.
+export type TransitView = {
+  results: Result[]
+  extra: Result[] | null
+  directOnly: boolean
+  pref: Preference
+  lookupId?: string
+  savedAt?: number
+  replayedAt?: number
+  privatePicks: boolean[]
+  tramOnly: boolean
+  question?: string
+}
 export type RoadPreview = {
+  transit?: TransitView
   from: Point
   to: Point
   mode: RoadMode
@@ -60,11 +75,11 @@ export function useRoadPreview(demo: boolean, capture: CaptureLookup) {
 
   // A preview is independent of the saved transit service. Only a user action starts a request.
   const showRoad = useCallback(
-    (from: Point, to: Point, mode: RoadMode, detour?: string) => {
+    (from: Point, to: Point, mode: RoadMode, detour?: string, transit?: TransitView) => {
       cancel()
       const controller = new AbortController()
       active.current = controller
-      const choice = { from: { ...from }, to: { ...to }, mode }
+      const choice = { from: { ...from }, to: { ...to }, mode, transit }
       setRoad(choice)
       const save = capture(detour)
       async function finish(outcome: Pick<RoadPreview, 'result' | 'error'>) {
@@ -143,26 +158,14 @@ export function RoadSummary({ road, demo, hasOriginal, onBack, onTransit, onRoad
     else if (next !== mode || error) onRoad(next)
   }
   return (
-    <section className="roadSummary" aria-label={label + tr(' route preview', '路线预览')}>
-      <div className="roadHeader">
-        <button type="button" onClick={onBack}>
-          <ArrowLeft size={18} aria-hidden />
-          {hasOriginal ? tr('Back to original trip', '返回原班次') : tr('Edit locations', '编辑起终点')}
-        </button>
-        <span>
-          {road.replayedAt
-            ? (demo ? tr('Demo · ', '演示 · ') : '') +
-              day(road.replayedAt) +
-              ' ' +
-              time(road.replayedAt) +
-              tr(' search', ' 查询')
-            : demo
-              ? tr('Sample route', '真实路网样本')
-              : road.lookupId
-                ? tr('Saved in Recent trips', '已存到最近行程')
-                : tr('Route preview', '路线预览')}
-        </span>
-      </div>
+    <section className="roadSummary plannerScroll" aria-label={label + tr(' route preview', '路线预览')}>
+      <button type="button" className="link backLink" onClick={onBack}>
+        <ArrowLeft size={16} aria-hidden />
+        {hasOriginal
+          ? tr('Back to original trip', '返回原班次')
+          : tr('Edit start and destination', '编辑起终点')}
+      </button>
+      <h3>{endpointLabels(from, to).join(' → ')}</h3>
       <TransportTabs mode={mode} onMode={change} />
       <div className="roadStatus" role="status" aria-atomic="true">
         {result ? (
@@ -178,22 +181,11 @@ export function RoadSummary({ road, demo, hasOriginal, onBack, onTransit, onRoad
         ) : (
           <p className="roadPending">
             <LoaderCircle aria-hidden size={17} className="spin" />
-            {tr('Finding a ', '正在查询')}
-            {label}
-            {tr(' route…', '路线…')}
+            {mode === 'car'
+              ? tr('Finding a driving route…', '正在查询驾车路线…')
+              : tr('Finding a walking route…', '正在查询步行路线…')}
           </p>
         )}
-      </div>
-      <div className="roadEnds">
-        {[from, to].map((p, i) => (
-          <p key={i}>
-            <span>{i === 0 ? tr('A', '起') : tr('B', '终')}</span>
-            <bdi>
-              {p.name}
-              {from.name === to.name && p.detail ? ' · ' + p.detail : ''}
-            </bdi>
-          </p>
-        ))}
       </div>
       {result?.streets?.length ? (
         <p className="roadVia">
@@ -218,6 +210,19 @@ export function RoadSummary({ road, demo, hasOriginal, onBack, onTransit, onRoad
           {mode === 'car' && tr('Live traffic is excluded.', '未计实时路况。')}
         </p>
       )}
+      <p className="roadContext">
+        {road.replayedAt
+          ? (demo ? tr('Demo · ', '演示 · ') : '') +
+            day(road.replayedAt) +
+            ' ' +
+            time(road.replayedAt) +
+            tr(' search', ' 查询')
+          : demo
+            ? tr('Sample route', '真实路网样本')
+            : road.lookupId
+              ? tr('Saved in Recent trips', '已存到最近行程')
+              : tr('Route preview', '路线预览')}
+      </p>
     </section>
   )
 }

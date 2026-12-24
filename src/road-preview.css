@@ -36,36 +36,40 @@
 }
 .roadSummary {
   min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  padding: 14px 23px max(16px, env(safe-area-inset-bottom));
   color: var(--ink);
-  line-height: 1.45;
   overflow-wrap: anywhere;
 }
-.roadSummary .roadHeader,
-.roadSummary .roadPending,
-.roadSummary .roadEnds p,
+.map .routeTag.roadTime {
+  background: #172c20;
+  color: white;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 730;
+  line-height: 1.2;
+  border-radius: 14px;
+  box-shadow: 0 2px 7px #122c1a33;
+  font-variant-numeric: tabular-nums;
+}
+.map .roadTime.walk {
+  background: #00664e;
+}
+.roadSummary .roadContext {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 13px;
+}
+.roadSummary .transportTabs > button {
+  min-height: 44px;
+}
+.roadSummary h3 {
+  font-size: 15px;
+  line-height: 1.45;
+  margin: 0 0 8px;
+}
+:is(.roadSummary, .choiceList) .roadPending,
 .roadSummary .roadFigures {
   display: flex;
   align-items: center;
-}
-.roadSummary .roadHeader {
-  justify-content: space-between;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.roadSummary .roadHeader button {
-  min-height: 42px;
-  color: var(--brand);
-  font-size: 14px;
-  font-weight: 700;
-}
-.roadSummary .roadHeader button:hover {
-  color: var(--brand-dark);
 }
 .roadSummary .roadStatus {
   margin: 17px 0 14px;
@@ -97,47 +101,12 @@
   color: #98371c;
   font-size: 14px;
 }
-.roadSummary .roadPending {
+:is(.roadSummary, .choiceList) .roadPending {
   gap: 8px;
   min-height: 36px;
   color: var(--brand);
   font-weight: 640;
   font-size: 14px;
-}
-.roadSummary .roadEnds {
-  display: grid;
-  gap: 10px;
-}
-.roadSummary .roadEnds p {
-  position: relative;
-  align-items: start;
-  gap: 10px;
-  font-size: 15px;
-  font-weight: 680;
-}
-.roadSummary .roadEnds span {
-  width: 21px;
-  height: 21px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--sprout);
-  color: var(--brand);
-  font-size: 12px;
-  font-weight: 720;
-}
-.roadSummary .roadEnds p:first-child::after {
-  content: '';
-  position: absolute;
-  border-left: 2px dotted var(--rim);
-  left: 10px;
-  top: 23px;
-  bottom: -9px;
-}
-.roadSummary .roadEnds p:last-child span {
-  color: #a33926;
-  background: #ffebe6;
 }
 .roadSummary .roadVia,
 .roadSummary .roadBasis {
@@ -152,12 +121,6 @@
   font-size: 12px;
 }
 @media (max-width: 760px) {
-  .roadSummary {
-    padding: 0 17px max(12px, env(safe-area-inset-bottom));
-  }
-  .roadSummary .roadHeader button {
-    min-height: 40px;
-  }
   .roadSummary .roadStatus {
     margin: 10px 0;
   }
@@ -174,12 +137,6 @@
   .transportTabs > button {
     gap: 4px;
     font-size: 13px;
-  }
-  .roadSummary {
-    padding-inline: 12px;
-  }
-  .roadSummary .roadEnds p {
-    font-size: 14px;
   }
   .roadSummary .roadFigures strong {
     font-size: 24px;

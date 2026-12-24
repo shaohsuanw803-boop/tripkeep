@@ -1,3 +1,4 @@
+import { CatAvatar } from './CatAvatar.tsx'
 import { tr, english } from './language.ts'
 import { useEffect, useRef, useState } from 'react'
 import { AudioLines, Square, X } from 'lucide-react'
@@ -149,7 +150,7 @@ export function VoiceControl({
         ) : extended || waveform ? (
           <AudioLines size={20} />
         ) : (
-          <img className="miniGuide" src="/green-cat.svg" width="36" height="36" alt="" />
+          <CatAvatar size={36} className="miniGuide" />
         )}
       </button>
       {status && (

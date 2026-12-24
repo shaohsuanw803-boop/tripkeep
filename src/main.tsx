@@ -25,6 +25,8 @@ import { lineLabel } from './live.ts'
 import { demoMode, switchMode, waitDemo } from './scope.ts'
 import { samePoint } from './shortcuts.ts'
 import { ambiguousPlaces, endpointLabels } from './places.ts'
+import { CatAvatar } from './CatAvatar.tsx'
+import { centre, type SearchOrigin } from './searchOrigin.ts'
 import { Planner, contact, type Draft, type MapSearch } from './Planner.tsx'
 import Itinerary from './Itinerary.tsx'
 import { useAlerts } from './useAlerts.ts'
@@ -44,7 +46,7 @@ import './custom.css'
 import './passenger.css'
 import './simple.css'
 import './map-first.css'
-import { useRoadPreview, RoadSummary } from './RoadPreview.tsx'
+import { useRoadPreview, RoadSummary, type TransitView } from './RoadPreview.tsx'
 import type { RoadMode } from './road.ts'
 import type { Favorite } from './favorites.ts'
 import { AskTrip } from './AskTrip.tsx'
@@ -244,7 +246,14 @@ function App({
     livePlanner || publicTram || (!selected && !showMap && !!restored.query),
   )
   const home = !selected
+  const [searchOrigin, setSearchOrigin] = useState<SearchOrigin>(centre)
   const { road, showRoad, closeRoad, restoreRoad } = useRoadPreview(demoMode, capture)
+  // Set exclusively by clicking Transit on a road preview. Restoring a trip
+  // from storage or typing into the editor never triggers a mode request.
+  const [transitSwitch, setTransitSwitch] = useState<TransitView | 'query'>()
+  useEffect(() => {
+    if (transitSwitch) setTransitSwitch(undefined)
+  }, [transitSwitch])
   const [guideRevision, newGuide] = useState(0)
   const [guideText, setGuideText] = useState<string>()
   // The planner consumes this once into component state. Never persist the raw utterance.
@@ -667,7 +676,7 @@ function App({
   function confirmFavorite(f: Favorite) {
     if (lib.recentEnabled) void commit(store.confirmFavorite(f.id, undefined, f)).catch(failure)
   }
-  function previewRoad(from: Point, to: Point, mode: RoadMode) {
+  function previewRoad(from: Point, to: Point, mode: RoadMode, transit?: TransitView) {
     if (!demo && (!online || !contact)) {
       close()
       message(
@@ -685,24 +694,29 @@ function App({
     setFocus(undefined)
     setMapExpanded(false)
     setMapPick(undefined)
-    showRoad(from, to, mode, selected?.id)
+    showRoad(from, to, mode, selected?.id, transit)
     close()
   }
   function leaveRoad(toTransit = false) {
     if (!road) return
     const savedDraft = (home ? newDraft : editDraft).current
+    const prior = road.transit
+    const liveTab = !prior?.lookupId || lookups.some((row) => row.id === prior.lookupId)
+    if (toTransit) setTransitSwitch(prior && liveTab ? prior : 'query')
     const points = [road.from, road.to]
     const draft: Draft = {
       fields: [road.from.name, road.to.name],
       privatePicks: points.map(
-        (p) =>
+        (p, i) =>
+          !!prior?.privatePicks[i] ||
           favorites.some((f) => samePoint(f.point, p)) ||
           !!savedDraft?.points.some((prior, i) => savedDraft.privatePicks?.[i] && samePoint(prior, p)),
       ),
       points,
       focused: 1,
-      pref: lib.preference,
+      pref: prior?.pref ?? lib.preference,
       saved: lib.preference,
+      tramTrial: prior?.tramOnly,
       mode: toTransit ? 'transit' : road.mode,
     }
     setMapExpanded(false)
@@ -958,6 +972,7 @@ function App({
             />
           )}
           <MapView
+            onReference={setSearchOrigin}
             journey={road ? undefined : suggestion ? suggestion.journey : selected}
             road={road?.result}
             labels={home || road || suggestion ? undefined : [fromLabel, toLabel]}
@@ -1067,7 +1082,7 @@ function App({
                 hasOriginal={!!selected}
                 onBack={() => leaveRoad()}
                 onTransit={() => leaveRoad(true)}
-                onRoad={(m) => previewRoad(road.from, road.to, m)}
+                onRoad={(m) => previewRoad(road.from, road.to, m, road.transit)}
               />
             ) : home ? (
               <>
@@ -1096,6 +1111,8 @@ function App({
                     onConfirmFavorite={confirmFavorite}
                     onAsk={selected || hasEntries ? askAboutTrip : undefined}
                     onRoad={previewRoad}
+                    transitSwitch={transitSwitch}
+                    mapOrigin={searchOrigin}
                     home
                     startFirst={livePlanner && !editSignal && !mapPick}
                     utterance={guideText}
@@ -1157,7 +1174,7 @@ function App({
                     title={tr('Ask Tripkeep about this service', '问小途这趟车')}
                     onClick={() => askAboutTrip('')}
                   >
-                    <img width="29" height="29" src="/green-cat.svg" alt="" />
+                    <CatAvatar size={29} />
                     <span>{tr('Ask', '问这趟')}</span>
                   </button>
                 </div>
@@ -1313,6 +1330,8 @@ function App({
               onConfirmFavorite={confirmFavorite}
               onAsk={selected || hasEntries ? askAboutTrip : undefined}
               onRoad={previewRoad}
+              transitSwitch={transitSwitch}
+              mapOrigin={searchOrigin}
               pace={currentPace}
               base={selected}
               history={past}

@@ -64,11 +64,13 @@ export function RouteRow({
   onClick,
   item,
   best,
+  inspect,
 }: {
   active?: boolean
   onClick: () => void
   item: Option
   best?: boolean
+  inspect?: (id?: string) => void
 }) {
   const j = item.r.journey
   const { warning, transfers: count } = item
@@ -91,6 +93,16 @@ export function RouteRow({
         (warning ? 'affected' : '')
       }
       onClick={onClick}
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') inspect?.(j.id)
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === 'mouse') inspect?.()
+      }}
+      onFocus={(e) => {
+        if (e.currentTarget.matches(':focus-visible')) inspect?.(j.id)
+      }}
+      onBlur={() => inspect?.()}
       aria-current={active ? 'true' : undefined}
     >
       <div className="rowTime">

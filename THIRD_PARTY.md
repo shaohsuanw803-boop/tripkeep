@@ -9,6 +9,17 @@ The [MIT license](LICENSE) applies to Tripkeep's own source and original cat ill
 - [OpenFreeMap](https://openfreemap.org/) supplies the Positron basemap, styled here for readability. Map content includes [OpenMapTiles](https://openmaptiles.org/) and [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). OpenStreetMap data is offered under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Screenshots retain attribution. [Road examples](src/roadSamples.ts) use three Transitous routes based on public Melbourne landmarks collected on 22 December 2026. They retain provider travel times, distances, street names and re-encoded route geometry.
 - [Public place aliases](src/placeNames.ts) include approximate points from Wikidata P625, including [Monash Caulfield](https://www.wikidata.org/wiki/Q6898239), [Box Hill station](https://www.wikidata.org/wiki/Q4951548) and [State Library Victoria](https://www.wikidata.org/wiki/Q1200052). Wikidata structured data is available under [CC0](https://www.wikidata.org/wiki/Wikidata:Licensing).
 
+### On-device search data
+
+The [Melbourne place catalogue](src/data/melbourne-places.json) combines two public datasets retrieved on 24 December 2026. Both are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+- [GeoNames Australian postal data](https://download.geonames.org/export/zip/AU.zip) by [GeoNames](https://www.geonames.org/) provides approximate locality centres and postcodes. See the [field descriptions and licence](https://download.geonames.org/export/zip/readme.txt). The catalogue keeps Victorian records in the search area with a reported accuracy of at least 4. A suburb point may be some distance from the entrance a rider needs.
+- [Public Transport Lines and Stops](https://opendata.transport.vic.gov.au/dataset/public-transport-lines-and-stops) by the Department of Transport and Planning, State of Victoria. Tripkeep used the Public Transport Stops GeoJSON resource dated 20 December 2026. It keeps names and coordinates, groups modes, removes station infrastructure, and moves printed tram numbers after the name, and drops incomplete suburb suffixes from four labels. A point represents a place to search near. Check the planned service for the actual boarding platform.
+
+The [build script](scripts/build_places.py) filters to the online search rectangle, rounds coordinates to five decimal places and removes duplicate records. This rectangle includes parts of surrounding Victoria. The release contains 1,010 locality entries, 267 station entries, 1,919 tram stops and 21,360 bus or coach stops. Nearby platforms can share a name. Keep the data credits with any redistributed catalogue.
+
+For a refresh, download both files from the sources above and run `python -B scripts/build_places.py AU.zip public_transport_stops.geojson` in the project root. Review changes, run the catalogue tests, and rebuild. The app works from the included catalogue without these downloads.
+
 ## Optional transport updates and text interpretation in 2.2
 
 - The [Victoria Department of Transport and Planning, GTFS Realtime](https://opendata.transport.vic.gov.au/dataset/gtfs-realtime) supplies trip updates under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The local bridge extracts relevant events, normalizes dates and displays translated descriptions. The demonstration contains synthetic events. Public station pins and the online examples in the [connection guide](docs/V23.md) use data from Transport Victoria via Transitous. Station names are reformatted, and original and forecast times are labeled separately. No endorsement is implied.
@@ -28,12 +39,13 @@ The [MIT license](LICENSE) applies to Tripkeep's own source and original cat ill
 
 Exact direct and transitive dependency versions and declared licenses are in [package-lock.json](package-lock.json). Install them using `npm ci`. The repository ships source and omits `node_modules`. Retain software notices for redistributed builds. [Project design](docs/V2_DESIGN.md) outlines the roles of MapLibre GL JS, Turf, math.gl, Mapbox polyline, Vosk, pinyin-pro, idb, Workbox, React and the other libraries.
 
-### Local planning and validation in version 2.1
+### Search, local planning and validation
 
+- [MiniSearch 7.3.0](https://github.com/lucaong/minisearch) · MIT · Copyright 2022 Luca Ongaro
 - [goap-solver 0.4.0](https://github.com/13luck/goap-solver) · MIT · Copyright (c) 2026 Alexey Ozerov
 - [Valibot 1.6.0](https://github.com/open-circle/valibot) · MIT · Copyright (c) Fabian Hiller
 
-Both dependencies use the following MIT license.
+These dependencies use the following MIT license.
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining a copy

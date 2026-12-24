@@ -162,6 +162,7 @@ function compareName(raw: string) {
   }
 }
 
+export const publicSearchPlaces = sites.map(({ point, variants }) => ({ point, variants }))
 type Site = (typeof sites)[number]
 const mentionsArea = (s: Site, text: string) => s.areas.some((a) => text.includes(key(a)))
 // Ambiguous RMIT names are resolved solely in the on-device campus picker.

@@ -1,3 +1,4 @@
+import { CatAvatar } from './CatAvatar.tsx'
 import { tr, language } from './language.ts'
 import {
   ArrowLeft,
@@ -100,7 +101,7 @@ export function MapControls({
             <span className="guideWord" aria-hidden="true">
               {tr('Ask', '问小途')}
             </span>
-            <img src="/green-cat.svg" width="36" height="36" alt="" />
+            <CatAvatar size={36} />
             <span aria-hidden className="catWave">
               <i />
               <i />
@@ -132,7 +133,7 @@ export function MapControls({
               aria-haspopup="dialog"
               onClick={onGuide}
             >
-              <img src="/green-cat.svg" width={32} height={32} alt="" />
+              <CatAvatar size={32} />
             </button>
           )}
           {hasTrips && (
