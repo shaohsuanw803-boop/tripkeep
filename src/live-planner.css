@@ -1,0 +1,294 @@
+/* Shared controls for the address editor and MapLibre. */
+.map .pinTrigger,
+.map .pinButtons,
+.map .pinHint,
+.map .mapMatch {
+  box-shadow:
+    0 2px 5px #10271416,
+    0 5px 18px #10271411;
+}
+.map .pinTrigger {
+  position: absolute;
+  z-index: 3;
+  left: var(--mapInset, 16px);
+  bottom: 36px;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: white;
+  color: var(--brand-dark);
+  font-weight: 750;
+  font-size: 13px;
+}
+.map .pinTrigger[hidden],
+.landing .pinTrigger span {
+  display: none;
+}
+.landing .pinTrigger {
+  top: calc(var(--mapInset, 16px) + 72px);
+  bottom: auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.map .centrePin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -96%);
+  color: var(--brand-dark);
+  z-index: 4;
+  pointer-events: none;
+  display: flex;
+  filter: drop-shadow(0 3px 3px #00150840);
+}
+.centrePin::after {
+  position: absolute;
+  content: '';
+  left: 18px;
+  bottom: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand-dark);
+}
+.pinActions {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 30px;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  pointer-events: none;
+}
+.pinHint {
+  padding: 5px 12px;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--body);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+.pinButtons {
+  pointer-events: auto;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  border-radius: 30px;
+  background: white;
+  padding: 4px;
+  max-width: 100%;
+}
+.pinButtons button {
+  min-height: 42px;
+  color: white;
+  background: var(--brand);
+  font-size: 14px;
+  font-weight: 750;
+  padding: 0 15px;
+  border-radius: 24px;
+}
+.pinButtons button:nth-last-child(2) {
+  color: var(--brand-dark);
+  background: var(--sprout);
+}
+.pinButtons .cancelPin {
+  background: transparent;
+  color: var(--body);
+  width: 42px;
+  min-width: 42px;
+  padding: 0;
+}
+.map:has(.pinActions) :is(.landmark, .poiChoice, .myDot, .mapMatch, .startTag, .endTag) {
+  visibility: hidden;
+}
+.mapRegion:has(.pinActions) :is(.resumeNote, .resumeLookup, .resumeCard, .mapSignature) {
+  visibility: hidden;
+}
+.map .mapMatch,
+.planner .listItem > span.matchNumber {
+  display: grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  line-height: 1;
+  border-radius: 50%;
+  color: var(--brand-dark);
+  background: var(--sprout);
+  font-size: 14px;
+  font-weight: 800;
+}
+.map .mapMatch {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  width: 35px;
+  height: 35px;
+  color: white;
+  background: var(--brand);
+  border: 3px solid white;
+}
+.map .mapMatch:is(:hover, :focus-visible) {
+  z-index: 4;
+  outline: 3px solid var(--apple);
+}
+.mapActionGroup .mapCat {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #fff;
+  pointer-events: auto;
+}
+.mapActionGroup .mapCat img {
+  display: block;
+  border-radius: 50%;
+  background: var(--apple);
+}
+.mapActions .openLive,
+.discoveryBar .openLive,
+.choiceList .demoPlannerLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+  color: var(--brand-dark);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  min-height: 40px;
+  border-radius: 24px;
+}
+.choiceList .demoPlannerLink {
+  padding: 3px 12px;
+  margin-bottom: 8px;
+  background: var(--sprout);
+}
+.demoPlannerLink span,
+.openLive span {
+  color: var(--muted);
+  font-weight: 600;
+  padding-right: 7px;
+  border-right: 1px solid var(--stroke);
+}
+.modeTag.openLive:hover,
+.demoPlannerLink:hover,
+.map .pinTrigger:hover,
+.mapActionGroup .mapCat:hover {
+  background: var(--sprout);
+}
+.app:has(.miniIsland.onMap) .mapActions,
+.app:has(.miniIsland) .pinTrigger {
+  visibility: hidden;
+}
+.routeReply h3 {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .app.home:not(.expanded)
+    aside:has(
+      .planner
+        form
+        :is(
+          .placeChoices,
+          .matchedPlace,
+          .bindShortcut,
+          .lookupConsent,
+          .pairPreview,
+          .disclosure[role='status']
+        )
+    ):not(:has(.notice, .voiceStatus, .planner > .listItem)) {
+    flex: 0 1 auto;
+    height: auto;
+    min-height: 0;
+    max-height: min(57%, calc(100% - 76px));
+  }
+  .app.home:not(.expanded)
+    aside:has(
+      .planner
+        form
+        :is(
+          .placeChoices,
+          .matchedPlace,
+          .bindShortcut,
+          .lookupConsent,
+          .pairPreview,
+          .disclosure[role='status']
+        )
+    )
+    .plannerScroll {
+    flex: 0 1 auto;
+    padding-bottom: max(13px, env(safe-area-inset-bottom));
+  }
+  .planner:has(.placeChoices) > .disclosure {
+    margin-top: 6px;
+  }
+}
+.plannerVoice .voiceSlot .voiceAction:not(.capturing) {
+  background: var(--sprout);
+  color: var(--brand-dark);
+}
+.plannerVoice .voiceSlot .voiceAction:not(.capturing):hover {
+  background: var(--apple);
+}
+@media (max-width: 560px) {
+  .map:has(.pinActions) .mapTools {
+    display: none;
+  }
+  .mapActions:has(.openLive) {
+    gap: 4px;
+  }
+  .mapActions .openLive {
+    font-size: 12px;
+    gap: 3px;
+    padding-inline: 9px;
+  }
+  .mapActions .openLive svg {
+    display: none;
+  }
+  .mapActions:has(.openLive) .navHistory span {
+    display: none;
+  }
+  .pinButtons button {
+    font-size: 13px;
+    padding-inline: 12px;
+  }
+  .mapActionGroup .mapCat {
+    width: 42px;
+    height: 42px;
+  }
+}
+@media (max-height: 650px) and (max-width: 760px) {
+  .map:has(.pinActions) .pinHint {
+    display: none;
+  }
+  .pinActions {
+    bottom: 20px;
+  }
+  .map .pinTrigger {
+    bottom: 23px;
+  }
+  .landing .map .pinTrigger {
+    bottom: auto;
+  }
+}
+@media (max-width: 355px) {
+  .mapActions .openLive span {
+    display: none;
+  }
+  .pinButtons button {
+    padding-inline: 9px;
+  }
+}
+
+/* A multi-transfer answer uses one short line per change. */
+.answerCard > p {
+  white-space: pre-line;
+}

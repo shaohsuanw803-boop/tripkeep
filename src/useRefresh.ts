@@ -1,0 +1,83 @@
+import { tr } from './language.ts'
+import { useRef, useState, useEffect } from 'react'
+import type { Journey, Change } from './types.ts'
+import { startRefresh, updateTrip } from './store.ts'
+import { refresh } from './api.ts'
+
+/** Only the user starts network requests. Both aborted and obsolete responses are discarded. */
+export function useRefresh(
+  j: Journey,
+  online: boolean,
+  enabled: boolean,
+  sync: (announce?: boolean) => Promise<void>,
+  message: (t: string) => void,
+  failure: () => void,
+) {
+  const req = useRef<AbortController | undefined>(undefined)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => () => req.current?.abort(), [])
+  function cancel() {
+    req.current?.abort()
+    setBusy(false)
+  }
+  async function refreshNow() {
+    if (j.source === 'demo') return
+    if (!enabled) {
+      message(tr('Set the project contact page first.', '请先配置项目联系页'))
+      return
+    }
+    if (!online) {
+      message(tr('Offline · Original times available', '当前离线，原计划仍可查看'))
+      return
+    }
+    cancel()
+    const request = new AbortController()
+    req.current = request
+    const { signal } = request
+    setBusy(true)
+    try {
+      const ticket = await startRefresh(j.id)
+      if (signal.aborted) return
+      if (!ticket) {
+        await sync()
+        message(tr('This trip has been deleted.', '该行程已被删除'))
+        return
+      }
+      let data: Change[], info: string
+      try {
+        data = await refresh(j, signal)
+        info = !data.length
+          ? tr('No live estimate. Showing scheduled times.', '暂无直接预测，显示原定时刻')
+          : data.some((c) => c.status === 'unknown')
+            ? tr(
+                'Some services couldn’t be matched. Check the timetable.',
+                '部分班次无法匹配，请核对时刻表',
+              )
+            : tr('Original service checked. Your plan is unchanged.', '已查询原班次，原计划保持不变')
+      } catch (e) {
+        if (signal.aborted) return
+        data = j.legs.flatMap((l, index): Change[] =>
+          l.mode === 'walk' ? [] : [{ index, status: 'unknown', checkedAt: Date.now() }],
+        )
+        info = (e as Error).message
+      }
+      if (signal.aborted) return
+      const accepted = await updateTrip(j.id, { changes: data, ticket })
+      await sync(!!accepted)
+      if (accepted && !signal.aborted)
+        message(
+          accepted.changes.some((c) => c.previous)
+            ? tr('No new update. Check the previous disruption.', '未能确认最新车况，保留上次异常供核对')
+            : info,
+        )
+    } catch {
+      if (!signal.aborted) {
+        failure()
+        message(tr('Storage unavailable. Update wasn’t saved.', '存储不可用，车况没有保存'))
+      }
+    } finally {
+      if (!signal.aborted) setBusy(false)
+    }
+  }
+  return { busy, refreshNow, cancel }
+}

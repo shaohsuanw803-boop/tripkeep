@@ -1,0 +1,22 @@
+/* Reuse the existing one-line listening strip. Keep the newest words of a
+   long phrase visible and leave the cancel target at its full size. */
+.voiceStatus .voiceDraft {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+.voiceDraft bdi {
+  flex: none;
+}
+/* Announce listening once. Provisional transcripts can change many times a second. */
+.voiceStatus .voiceAnnounce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

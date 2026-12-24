@@ -1,0 +1,216 @@
+.askTrip {
+  min-width: 0;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.askTrip .askRoute,
+.askTrip .askService,
+.askTrip .askPrompts {
+  display: flex;
+  align-items: center;
+}
+
+.askTrip .askRoute {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 3px 0 13px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.askTrip .askService {
+  min-width: 0;
+  max-width: 100%;
+  gap: 5px;
+}
+
+.askTrip .askService b {
+  color: var(--ink);
+  font-weight: 760;
+}
+
+.askTrip .answerCard {
+  --accent: var(--brand);
+  margin-top: 16px;
+}
+
+.askTrip .answerCard[data-basis='live'] {
+  --accent: #006950;
+}
+
+.askTrip .answerCard[data-basis='hypothetical'],
+.askTrip .answerCard[data-basis='unknown'] {
+  --accent: #985109;
+}
+
+.askTrip .askBasis {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 710;
+}
+
+.askTrip .askBasis::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: 2px solid;
+  border-radius: 50%;
+}
+
+.askTrip .answerCard h3 {
+  margin: 4px 0 6px;
+  font-size: 19px;
+  font-weight: 780;
+  line-height: 1.4;
+  letter-spacing: -0.35px;
+}
+
+.askTrip .answerCard p {
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.askTrip .answerCard dl {
+  margin: 11px 0 0;
+  line-height: 1.5;
+  font-size: 13px;
+}
+
+.askTrip .answerCard dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+}
+
+.askTrip .answerCard dt {
+  color: var(--muted);
+}
+
+.askTrip .answerCard dd {
+  margin: 0;
+  font-weight: 720;
+  text-align: right;
+}
+
+.askTrip .askAction {
+  margin-top: 14px;
+  width: 100%;
+}
+
+.askTrip .askPrompts {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.askTrip .askPrompts button {
+  max-width: 100%;
+  min-height: 41px;
+  padding: 8px 10px;
+  line-height: 1.4;
+  font-size: 13px;
+  font-weight: 650;
+  background: var(--sprout);
+  color: var(--brand);
+  border-radius: 11px;
+}
+
+.askTrip .askPrompts button:hover {
+  background: var(--sprout);
+}
+
+@media (max-width: 365px) {
+  .askTrip .answerCard h3 {
+    font-size: 17px;
+  }
+  .askTrip .askPrompts {
+    gap: 6px;
+  }
+}
+
+/* One answer at a time. Keep the itinerary visible and let the rider request the arithmetic. */
+.islandBody .islandAnswer {
+  padding: 12px 15px 11px;
+  position: relative;
+  border-radius: 20px;
+}
+.islandBody .askTrip .answerCard {
+  margin: 0;
+}
+.islandBody .askTrip .answerCard h3 {
+  font-size: 17px;
+  margin: 4px 0;
+}
+.islandBody .askTrip .answerCard p {
+  font-size: 13px;
+  color: var(--body);
+  line-height: 1.53;
+  overflow-wrap: anywhere;
+}
+.islandBody .askBrief {
+  margin-left: auto;
+  max-width: 63%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-weight: 550;
+}
+.islandBody .answerMath summary {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--muted);
+  min-height: 40px;
+  width: fit-content;
+}
+.answerMath[open] summary svg {
+  transform: rotate(180deg);
+}
+.answerMath summary::-webkit-details-marker {
+  display: none;
+}
+.islandBody .askTrip .askPrompts {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 6px;
+}
+.islandBody .askTrip .askPrompts button {
+  padding: 4px 10px;
+  min-height: 38px;
+  background: var(--sprout);
+  font-size: 12.5px;
+}
+.islandBody .islandAnswer:has(.answerMath:not([open])) .askPrompts {
+  position: absolute;
+  bottom: 13px;
+  right: 14px;
+  margin: 0;
+  max-width: 62%;
+}
+.islandBody .islandAnswer:has(.answerMath:not([open])) .askPrompts button {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+.islandBody .askTrip .askAction {
+  margin-top: 9px;
+  min-height: 40px;
+}
+@media (max-height: 580px) {
+  .islandBody .islandAnswer {
+    padding: 10px 12px;
+  }
+}

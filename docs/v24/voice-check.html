@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en-AU"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';img-src 'self';base-uri 'none';form-action 'none'">
+<title>Tripkeep 2.4 · Mixed-language voice check</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f2;color:#14241c;font:16px/1.55 "Segoe UI","Microsoft YaHei UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main,header,footer{width:min(94%,920px);margin:auto}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;font-size:.88rem;color:#435c50;padding:22px 0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;color:#0f2117;font-size:1.1rem}
+.brand img{width:38px}
+h1,h2,p{margin:0 0 12px}
+h1{line-height:1.1;font-size:clamp(32px,5vw,48px);letter-spacing:-.04em;max-width:720px}
+h2{font-size:1.42rem;line-height:1.25;letter-spacing:-.025em}
+section{border:1px solid #d7e3d8;border-radius:22px;padding:clamp(16px,4vw,32px);margin-bottom:16px;background:#fff}
+section>:last-child{margin-bottom:0}
+.hero{color:white;background:#132e24;padding-top:30px;border:0}
+.hero p{max-width:670px;color:#d3e4d8}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;padding-top:16px;border-top:1px solid #426253;margin-top:26px}
+.stats div{font-size:.86rem;color:#d8e8df}
+.stats b{display:block;color:#d0f3a5;font-size:clamp(23px,4vw,36px);letter-spacing:-.025em;margin-bottom:2px}
+table{border-collapse:collapse;width:100%;table-layout:fixed;margin:6px 0 16px}
+tr{border-bottom:1px solid #deebe2}
+td,th{text-align:left;padding:13px 8px;font-size:.94rem;vertical-align:middle;font-variant-numeric:tabular-nums}
+td:first-child,th:first-child{width:56%;padding-left:0;overflow-wrap:anywhere}
+th{font-size:.82rem;color:#426454}
+small{display:block;font-size:.84rem;color:#496155;margin-top:3px}
+.bar{display:block;padding:5px 0 5px 9px;background:linear-gradient(to right,#e3f5d4 var(--p),transparent var(--p));border-radius:6px}
+.bar.alt{background:linear-gradient(to right,#d9f1eb var(--p),transparent var(--p))}
+a{color:#0a6348;text-underline-offset:.19em}
+details{margin-top:12px}
+summary{cursor:pointer;color:#0a6348;font-weight:650;padding:7px 0}
+ol{padding-left:22px}li{margin-bottom:10px}
+@media(max-width:580px){body{font-size:15px}header,footer{gap:4px}td,th{font-size:.81rem;padding:10px 1px}td:first-child,th:first-child{width:53%;padding-right:4px}.bar{padding-left:3px}small,.stats div{font-size:.77rem}.stats{gap:5px}.stats b{font-size:21px;white-space:nowrap}}
+</style></head>
+<body><header><span class="brand"><img src="../../public/green-cat.svg" alt="">Tripkeep 2.4</span> Melbourne · 24 December 2026</header><main>
+<section class="hero"><h1>Can the cat follow a change of language mid-sentence?</h1><p>Tripkeep replayed six mixed Mandarin and English requests twice in the English app. Qwen in Beijing transcribed the audio. Tripkeep matched the places on the device.</p>
+<div class="stats"><div><b>12 / 12</b>Correct places and direction</div><div><b>1.58 s</b>Median after speech</div><div><b>¥0.0042</b>Estimated per six clips</div></div></section>
+<section><h2>What riders would see</h2>
+<p>Each time runs from the estimated end of speech to the browser frame showing the result. Shorter bars mean less waiting.</p>
+<table><thead><tr><th scope="col">Spoken phrase and result</th><th scope="col">Run 1</th><th scope="col">Run 2</th></tr></thead><tbody><tr><td><span lang="zh-CN">去 Melbourne Central 站</span><small>Melbourne Central Station</small></td><td><span class="bar" style="--p:85.45%">1.709 s</span></td><td><span class="bar alt" style="--p:87.05%">1.741 s</span></td></tr>
+<tr><td><span lang="zh-CN">我要去 Box Hill</span><small>Box Hill Station</small></td><td><span class="bar" style="--p:78.95%">1.579 s</span></td><td><span class="bar alt" style="--p:73.2%">1.464 s</span></td></tr>
+<tr><td><span lang="zh-CN">去 Monash 的 Clayton 校区</span><small>Monash University · Clayton</small></td><td><span class="bar" style="--p:72.9%">1.458 s</span></td><td><span class="bar alt" style="--p:72.35%">1.447 s</span></td></tr>
+<tr><td><span lang="zh-CN">从 Southern Cross 去墨大</span><small>Southern Cross Station → University of Melbourne</small></td><td><span class="bar" style="--p:79%">1.580 s</span></td><td><span class="bar alt" style="--p:78.8%">1.576 s</span></td></tr>
+<tr><td><span lang="zh-CN">从墨大 to Box Hill</span><small>University of Melbourne → Box Hill Station</small></td><td><span class="bar" style="--p:90.35%">1.807 s</span></td><td><span class="bar alt" style="--p:93.45%">1.869 s</span></td></tr>
+<tr><td><span lang="zh-CN">我想 walk 去 Melbourne Central</span><small>Walk to Melbourne Central Station</small></td><td><span class="bar" style="--p:69.95%">1.399 s</span></td><td><span class="bar alt" style="--p:72.3%">1.446 s</span></td></tr></tbody></table>
+<p>The transcript matched five of six phrases in each pass after ignoring case, punctuation and spacing. For <span lang="zh-CN">“从墨大 to Box Hill”</span> the recogniser wrote <span lang="zh-CN">“从墨大到Box Hill”</span>. The two places stayed in the right order. The walk request was also replayed in a browser with a saved public starting point to confirm that it selected <b>Walk</b>.</p>
+<p><strong>Scope.</strong> This is one synthetic bilingual voice and a small fixed sample. A “match” means the right place or ordered pair appeared. No address was sent to a route planner. Platform noise, multiple accents, real microphone permissions and live travel times remain untested here.</p>
+<details><summary>Compare the two transcripts</summary><ol><li><b>去 Melbourne Central 站</b><small>1 · 去Melbourne Central站。</small><small>2 · 去Melbourne Central站。</small></li><li><b>我要去 Box Hill</b><small>1 · 我要去Box Hill。</small><small>2 · 我要去Box Hill.</small></li><li><b>去 Monash 的 Clayton 校区</b><small>1 · 去Monash的Clayton校区。</small><small>2 · 去Monash的Clayton校区。</small></li><li><b>从 Southern Cross 去墨大</b><small>1 · 从Southern Cross去墨大。</small><small>2 · 从Southern Cross去墨大。</small></li><li><b>从墨大 to Box Hill</b><small>1 · 从墨大到Box Hill.</small><small>2 · 从墨大到Box Hill.</small></li><li><b>我想 walk 去 Melbourne Central</b><small>1 · 我想walk去Melbourne Central.</small><small>2 · 我想walk去Melbourne Central.</small></li></ol></details></section>
+<section><h2>What changed</h2><p>The earlier on-device Mandarin recogniser matched 0 of these 6 mixed requests. It displayed a result in roughly 1.55 seconds after speech. The new voice path took 1.40–1.87 seconds. Its main gain was understanding the place names.</p>
+<p>In a first Qwen trial, 480 ms of silence cut off four phrases. Allowing a longer pause recovered the words, but two connections failed in the next pass. Tripkeep now waits 720 ms for a pause, allows longer to connect, and shows the final sentence as soon as it arrives. The 12 results above come from two subsequent passes.</p>
+<p>Median time from tapping the button to the listening indicator was 147 ms with a test microphone. The indicator can appear while the connection opens. The app released the microphone in all 12 trials.</p>
+<details><summary>How the measurements were taken</summary><p>Original clips were replayed in Microsoft Edge through a test microphone at normal speed. The browser recorded at 16 kHz and streamed through the local Tripkeep server to the live Qwen speech service. A 20 ms energy window estimated the end of the last audible word. This gives approximate on-screen latency. The test used a fixed list of public Melbourne names for every request.</p><p>Draft text could change as the person spoke. Only the final sentence could trigger place matching. No separate text-model request was needed in the 12 voice trials.</p></details></section>
+<section><h2>Text understanding was measured separately</h2><p>All six written requests produced the expected destinations and travel modes. One was handled locally in 2 ms. The other five used the live Qwen text service with place names replaced by temporary IDs. Their median round trip was 677 ms, ranging from 655 to 2,078 ms.</p><p>On a separate set of 216 local checks, median processing time was 3 ms. Those checks exclude audio, drawing the screen and network time.</p><details><summary>See the six written requests</summary><ol><li><span lang="zh-CN">从 Southern Cross 坐 tram 去墨大</span><small>Qwen3.7-Flash · 2078 ms · Transit</small></li>
+<li><span lang="zh-CN">我在 Box Hill，想去 UniMelb Parkville，坐 public transport</span><small>Qwen3.7-Flash · 655 ms · Transit</small></li>
+<li><span lang="zh-CN">我想 walk 去 Melbourne Central</span><small>local · 2 ms · Walk</small></li>
+<li><span lang="zh-CN">让我看看怎么开车去 Monash Clayton 上课</span><small>Qwen3.7-Flash · 733 ms · Drive</small></li>
+<li><span lang="zh-CN">怎么从 Melbourne Central 走到墨大</span><small>Qwen3.7-Flash · 677 ms · Walk</small></li>
+<li><span lang="zh-CN">我在 Southern Cross，坐 train 去 Box Hill 怎么走</span><small>Qwen3.7-Flash · 671 ms · Transit</small></li></ol></details></section>
+<section><h2>Cost and privacy</h2><p>The <a href="https://platform.qianwenai.com/docs/models/qwen-audio-3-1-asr-flash-streaming">Qwen Audio 3.1 ASR Flash Streaming rate card</a> lists ¥6 per million input tokens and ¥4.50 per million output tokens. The two final runs reported 1,340 input tokens and 71 output tokens. That works out to ¥0.00836 for both runs, excluding pilot trials, text calls and account discounts. This is a list-price estimate. The provider’s bill determines your actual charge.</p>
+<p><a href="https://platform.qianwenai.com/docs/models/qwen3-asr-flash-realtime">Qwen3 ASR Flash Realtime</a> was another option. Its listed ¥0.00033 per second would be about ¥0.0073 for the 22 reported seconds in one pass. Only the 3.1 streaming model was tested live here. Billing time may vary between services.</p>
+<p>In <strong>Settings &amp; privacy</strong>, bilingual voice input and AI for unclear text are separate. Both are off by default and turn off on reload. When bilingual voice is enabled, tapping the cat’s voice button streams up to 12 seconds of audio per request to Beijing. Tripkeep does not store recordings. The provider receives what you say. Text fallback masks recognised places only.</p>
+<p><a href="voice-data.json">View the measurements</a> · <a href="https://platform.qianwenai.com/docs/api-reference/speech-recognition/qwen-audio-asr-streaming/websocket-api">Streaming protocol</a></p></section>
+</main><footer><span>Tripkeep · Melbourne travel</span><a href="../../README.md">Project guide</a></footer></body></html>

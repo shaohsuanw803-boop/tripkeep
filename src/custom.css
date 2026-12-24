@@ -1,0 +1,508 @@
+/* Journey alerts and optional controls. */
+:root {
+  --muted: var(--muted);
+  --teal: #007456;
+}
+button,
+select,
+input {
+  touch-action: manipulation;
+}
+select {
+  font: inherit;
+  color: inherit;
+}
+select:focus-visible {
+  outline: 3px solid var(--faint);
+  outline-offset: 2px;
+}
+button.link,
+.paceLink,
+.showStops,
+.stopName {
+  min-height: 32px;
+}
+.headline {
+  gap: 6px;
+}
+.headline h1 {
+  font-size: clamp(25px, 2.05vw, 31px);
+  font-weight: 820;
+  letter-spacing: -1.1px;
+}
+.headline h1 small {
+  min-width: max-content;
+}
+.bellButton {
+  min-height: 44px;
+  gap: 5px;
+  color: var(--brand);
+  font-weight: 650;
+  font-size: 13px;
+  padding: 0 10px;
+  border: 1px solid var(--sprout);
+  border-radius: 12px;
+  flex: none;
+}
+.bellButton:hover,
+.bellButton[aria-pressed='true'] {
+  background: var(--sprout);
+  border-color: var(--rim);
+  color: var(--brand);
+}
+.bellButton[aria-pressed='true'] svg {
+  fill: var(--sprout);
+}
+.serviceSummary {
+  margin: 6px 0 2px;
+  font-size: 14px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  color: var(--brand);
+}
+.activeInfo {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin-top: 9px;
+}
+.optionalPace,
+.manageBar,
+.recentTop,
+.settingsPref,
+.toast {
+  display: flex;
+  align-items: center;
+}
+.optionalPace {
+  gap: 12px;
+  flex-wrap: wrap;
+  row-gap: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+.optionalPace button {
+  min-height: 38px;
+  font-size: 12px;
+}
+.optionalPace button:last-child {
+  color: var(--muted);
+}
+.risk.cancelled,
+.risk.miss,
+.risk.skipped {
+  background: #fff4f1;
+  color: #ad331e;
+}
+.saveStatus {
+  flex-wrap: wrap;
+  row-gap: 1px;
+}
+.refreshBtn {
+  font-weight: 650;
+  color: var(--brand);
+  min-height: 32px;
+  gap: 5px;
+}
+.toast {
+  top: 149px;
+  gap: 12px;
+  padding: 6px 8px 6px 17px;
+  line-height: 1.6;
+}
+.toast button {
+  width: 36px;
+  height: 36px;
+  flex: none;
+}
+.navHistory,
+.iconBtn {
+  min-height: 44px;
+}
+.iconBtn {
+  min-width: 44px;
+}
+/* Results, preferences, history management */
+.dialogTitle {
+  padding: 11px 20px;
+}
+.sheetBody {
+  padding-top: 12px;
+  scrollbar-width: thin;
+}
+.settingsPref {
+  gap: 7px;
+  margin-top: 2px;
+}
+.choiceList h3 {
+  font-size: 16px;
+  line-height: 1.45;
+  margin: 5px 0 14px;
+  overflow-wrap: anywhere;
+}
+.resultsInfo {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.resultsInfo {
+  margin: 9px 0 4px;
+}
+.choiceList .link.wide {
+  margin-top: 5px;
+}
+.choiceList .routeRow {
+  margin-top: 9px;
+  padding: 12px 15px;
+  line-height: 1.5;
+}
+.choiceList .recommended {
+  border: 1.5px solid #61b697;
+  background: #f6fcf9;
+}
+.rowTime {
+  font-variant-numeric: tabular-nums;
+  gap: 5px;
+  flex-wrap: wrap;
+  letter-spacing: -0.4px;
+}
+.rowTime strong {
+  font-size: 13px;
+  color: var(--body);
+  letter-spacing: 0;
+}
+.rowTime strong.nonstop {
+  color: #00694d;
+}
+.meta {
+  color: var(--muted);
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.caution {
+  font-size: 11px;
+  font-weight: 600;
+  color: #9c4e05;
+  margin-left: auto;
+}
+.meta svg {
+  width: 13px;
+}
+.routes {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.routes span {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.affected {
+  background: #fffafa;
+  border-color: #f1cfc8;
+}
+.recentTop,
+.manageBar {
+  justify-content: space-between;
+  gap: 6px;
+}
+.recentTop .link,
+.manageBar button {
+  min-height: 42px;
+  min-width: 44px;
+}
+.cleanupControl {
+  position: relative;
+}
+.cleanupControl select {
+  background: var(--tint);
+  appearance: none;
+  cursor: pointer;
+  color: var(--brand);
+  border: 0;
+  border-radius: 10px;
+  font-weight: 650;
+  font-size: 13px;
+  height: 40px;
+  padding: 0 32px 0 12px;
+}
+.cleanupControl svg {
+  position: absolute;
+  right: 10px;
+  top: 12px;
+  color: var(--brand);
+  pointer-events: none;
+}
+.historySummary {
+  font-size: 12px;
+  line-height: 1.7;
+}
+.manageBar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.manageBar .dangerLink {
+  margin: 0;
+}
+.recentRow {
+  margin-top: 11px;
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.recentRow.checked {
+  border-color: var(--rim);
+}
+.victim {
+  font-size: 13px;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.victim b {
+  color: var(--brand);
+  margin-left: 6px;
+}
+@media (max-width: 760px) {
+  .headline h1 {
+    font-size: 25px;
+  }
+  .bellButton {
+    font-size: 12px;
+    border-radius: 10px;
+    padding: 0 10px;
+  }
+  .serviceSummary {
+    font-size: 13px;
+    margin: 2px 0;
+  }
+  .risk p {
+    font-size: 12px;
+  }
+  .risk strong {
+    font-size: 13px;
+  }
+  .toast {
+    top: 111px;
+    font-size: 12px;
+  }
+  .mapTools button {
+    width: 38px;
+    height: 38px;
+  }
+  .optionalPace {
+    gap: 10px;
+  }
+  .iconBtn {
+    min-width: 38px;
+  }
+  .navHistory {
+    padding: 0 3px;
+  }
+  .sheetInner {
+    max-height: 94dvh;
+  }
+  .dialogTitle {
+    padding: 7px 15px 7px 18px;
+  }
+  .sheetBody {
+    padding: 10px 16px max(24px, env(safe-area-inset-bottom));
+  }
+  .sheetBody .backLink {
+    min-height: 35px;
+  }
+  .app.expanded aside {
+    height: auto;
+    min-height: 120px;
+  }
+  .offline {
+    font-size: 0;
+    gap: 0;
+  }
+  .scroll {
+    padding: 0 16px;
+  }
+  .handle {
+    height: 25px;
+  }
+  .saveStatus {
+    font-size: 11px;
+    margin-bottom: 6px;
+  }
+}
+@media (max-width: 360px) {
+  .navHistory {
+    gap: 3px;
+  }
+  .iconBtn {
+    width: 32px;
+    min-width: 32px;
+  }
+  .saveStatus {
+    gap: 4px;
+  }
+  .sheetBody {
+    padding: 8px 12px 18px;
+  }
+  .optionalPace {
+    font-size: 11px;
+    gap: 7px;
+  }
+}
+@media (max-width: 760px) and (max-height: 680px) {
+  aside {
+    height: 62%;
+  }
+  .searchWrap {
+    padding: 0 12px 4px;
+  }
+  .handle {
+    height: 24px;
+  }
+  .scroll {
+    padding: 0 12px;
+  }
+  .totals {
+    margin-bottom: 5px;
+  }
+  .serviceSummary {
+    margin: 0;
+  }
+  .headline h1 {
+    font-size: 23px;
+  }
+  .risk {
+    padding: 6px 8px;
+  }
+  .risk strong,
+  .risk p {
+    font-size: 11px;
+  }
+  .mapTools {
+    bottom: 34px;
+  }
+  .mapTools button {
+    height: 34px;
+    width: 34px;
+  }
+  .toast {
+    top: 102px;
+  }
+}
+@media (max-width: 760px) and (max-height: 490px) {
+  aside {
+    height: 75%;
+  }
+  .mapTools {
+    display: none;
+  }
+  .expanded .mapTools {
+    display: flex;
+  }
+  .handle {
+    height: 24px;
+  }
+}
+@media (max-height: 430px) and (min-width: 761px) {
+  .searchWrap {
+    display: none;
+  }
+}
+.revised {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #964309;
+  margin: 4px 0 5px;
+  flex-wrap: wrap;
+}
+.revised b {
+  font-weight: 800;
+}
+.revised span {
+  font-size: 11px;
+  font-weight: 650;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #fff0d9;
+  margin-left: 4px;
+}
+.boardingTimes summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  min-height: 25px;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.boardingTimes summary::-webkit-details-marker {
+  display: none;
+}
+.boardingTimes[open] summary svg {
+  transform: rotate(180deg);
+}
+.boardingTimes p {
+  font-size: 12px;
+  line-height: 1.65;
+}
+.risk > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mapTools {
+  z-index: 3;
+}
+@media (max-width: 760px) {
+  .boardingTimes summary {
+    font-size: 12px;
+  }
+}
+@media (max-width: 760px) and (max-height: 680px) {
+  .startTag span {
+    top: 0;
+  }
+  .endTag span {
+    top: -6px;
+  }
+  .endTag svg {
+    width: 26px;
+    height: 26px;
+  }
+  .risk strong {
+    font-size: 12px;
+  }
+  .revised {
+    font-size: 12px;
+    margin: 0;
+  }
+}
+@media (max-width: 760px) and (max-height: 550px) {
+  .app:not(.expanded) :is(.startTag, .endTag) span {
+    display: none;
+  }
+}
+.walkingBasis {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.55;
+  margin: -3px 0 9px;
+}
+@media (max-width: 360px) {
+  .headline h1:has(small) {
+    font-size: 21px;
+    gap: 4px;
+  }
+}
+.explainDelay {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #77471d;
+  margin: 1px 0 6px;
+}

@@ -1,0 +1,112 @@
+/* A single, address-free return action. Never interrupts a map gesture or dictation. */
+.resumeLookup {
+  position: absolute;
+  z-index: 4;
+  bottom: calc(66px + env(safe-area-inset-bottom));
+  left: var(--mapInset);
+  display: flex;
+  align-items: center;
+  max-width: calc(100% - var(--mapInset) * 2);
+  min-height: 48px;
+  background: #fff;
+  border-radius: 26px;
+  color: #17241d;
+  box-shadow: var(--mapShadow);
+  pointer-events: auto;
+  overflow: hidden;
+}
+.app .resumeLookup button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  background: transparent;
+  color: inherit;
+}
+.app .resumeLookup button:focus-visible {
+  outline: 2px solid #37714a;
+  outline-offset: -3px;
+  border-radius: 24px;
+}
+.continueLookup {
+  padding: 0 9px 0 15px;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.continueLookup small {
+  font-size: 12px;
+  color: #516456;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.continueLookup svg {
+  color: #11613e;
+  flex: none;
+}
+.app .resumeLookup .hideLookup {
+  width: 44px;
+  color: #435249;
+  flex: none;
+  position: relative;
+}
+.hideLookup::before {
+  content: '';
+  display: block;
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 16px;
+  background: #dae3da;
+}
+.resumeLookup button:hover {
+  background: #f2f8ed;
+}
+.replayInfo {
+  color: #23623c;
+  font-size: 12px;
+  margin: 0 0 6px;
+  line-height: 1.45;
+}
+.recentAddress > small {
+  font: inherit;
+  font-size: 11.5px;
+  color: #4e6858;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.recentAddress > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.emptyRecent .emptySample {
+  margin: 12px auto 0;
+  min-height: 44px;
+  display: block;
+}
+.emptyRecent p.muted {
+  font-size: 13px;
+  margin: 4px 0 14px;
+}
+.lookupRow .tripVehicle {
+  background: #eef7e8;
+  color: #225f38;
+}
+@media (max-width: 380px) {
+  .continueLookup {
+    padding-left: 12px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .continueLookup small {
+    max-width: 7em;
+  }
+}
+@media (max-width: 340px) {
+  .app.landing .mapRegion:has(.resumeLookup) .mapTools {
+    bottom: calc(128px + env(safe-area-inset-bottom));
+  }
+}

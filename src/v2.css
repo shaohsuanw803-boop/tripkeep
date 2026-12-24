@@ -1,0 +1,1001 @@
+/* Green Apple · one unobtrusive voice / text entry. */
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline-color: var(--brand-active);
+}
+.app .mapSignature,
+.app .startSearch svg,
+.app .backMap,
+.menuButton,
+.app .mapTools > button,
+.app .mapActionGroup button {
+  color: var(--ink);
+}
+.app .startSearch,
+.app .searchWrap .tripAddress {
+  color: var(--body);
+  min-width: 0;
+}
+.app .mapSignature img,
+.sheet-menu .dialogTitle img {
+  border-radius: 31%;
+}
+.app button.primary:not(.danger) {
+  background: var(--brand);
+  box-shadow: 0 2px 6px #0b331d14;
+}
+.app button.primary:not(.danger):hover {
+  background: var(--brand-dark);
+}
+.app .transportTabs {
+  background: #f1f4ee;
+  border-radius: 23px;
+  padding: 3px;
+}
+.app .transportTabs > button {
+  border-radius: 23px;
+  color: var(--body);
+}
+.app .transportTabs > button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--apple);
+  box-shadow: none;
+}
+.landing.home .landmark.sight span {
+  background: #24462e;
+}
+.app .mapSignature {
+  letter-spacing: -0.45px;
+}
+.app .headline .recoveryLabel {
+  color: var(--brand);
+}
+.app .searchWrap .tripAddress .returnResults,
+.searchWrap .tripAddress > svg:last-child {
+  color: var(--brand);
+}
+.app:not(.expanded) .searchWrap {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.searchWrap .tripAddress {
+  flex: 1;
+}
+.searchWrap .tripAddress span {
+  min-width: 0;
+}
+.searchWrap .askThis {
+  padding: 3px 8px 3px 5px;
+  flex: none;
+  min-height: 44px;
+  gap: 4px;
+  display: flex;
+  color: var(--brand-dark);
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 740;
+  border-radius: 20px;
+}
+.searchWrap .askThis:hover {
+  background: var(--sprout);
+}
+.guideButton {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  margin-right: 5px;
+  border-radius: 50%;
+}
+.guideButton img,
+.askThis img,
+.miniGuide,
+.sheet-menu .dialogTitle img {
+  padding: 2px;
+  display: block;
+  background: var(--apple);
+  border-radius: 50%;
+}
+.guideButton img {
+  width: 37px;
+  height: 37px;
+}
+.catWave {
+  position: absolute;
+  bottom: 5px;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1.5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #161c16;
+  border: 1.5px solid white;
+}
+.catWave i {
+  width: 1.5px;
+  height: 4px;
+  background: var(--apple);
+  border-radius: 3px;
+}
+.catWave i:nth-child(2) {
+  height: 9px;
+}
+:where(.guideButton, .askThis, .voiceAction) img {
+  transition: transform 0.19s ease;
+}
+@media (hover: hover) {
+  :where(.guideButton, .askThis, .voiceAction):hover img {
+    transform: translateY(-2px) rotate(-5deg);
+  }
+}
+.app:has(.miniIsland.onMap) .discoveryBar .searchPill {
+  visibility: hidden;
+}
+.app:has(.miniIsland.onMap) .discoveryBar .modeTag {
+  margin-top: 39px;
+}
+.miniIsland {
+  position: absolute;
+  top: calc(7px + env(safe-area-inset-top));
+  left: var(--mapInset);
+  width: min(350px, calc(100% - 2 * var(--mapInset)));
+  max-height: calc(100% - 15px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  z-index: 15;
+  outline: none;
+  isolation: isolate;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.miniIsland.onTrip {
+  left: calc(var(--side) + var(--mapInset));
+  top: calc(68px + env(safe-area-inset-top));
+}
+.islandBody {
+  position: relative;
+  padding-top: 34px;
+}
+.islandCat {
+  position: absolute;
+  z-index: 2;
+  left: calc(50% - 22px);
+  width: 44px;
+  height: 44px;
+  top: 0;
+  pointer-events: none;
+  transform-origin: bottom center;
+  filter: drop-shadow(0 -1px 0.5px #ffffffbd);
+}
+.islandBody .islandBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+  width: 100%;
+  padding: 5px 6px 5px 46px;
+  min-height: 54px;
+  border: 0;
+  border-radius: 40px;
+  color: #fff;
+  background: #101412;
+  box-shadow:
+    0 2px 3px #0c29152b,
+    0 7px 17px #10251226;
+}
+.islandBar input,
+.islandBody .islandBar input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  outline: none;
+  border: none;
+  background: none;
+  color: white;
+  padding: 0;
+  font-size: 16px;
+  height: 42px;
+  caret-color: var(--apple);
+}
+.islandBody .islandBar input::placeholder {
+  color: #d8dfd9;
+  font-size: 15px;
+}
+.islandBody .islandBar:focus-within {
+  background: #101412;
+  box-shadow:
+    0 3px 16px #0d230d35,
+    0 0 0 2px #bbeb9380;
+}
+.islandClose {
+  position: absolute;
+  z-index: 3;
+  top: 39px;
+  left: 3px;
+  width: 42px;
+  height: 44px;
+  border-radius: 45%;
+  color: #dbe4db;
+}
+.islandClose:hover {
+  color: white;
+  background: #ffffff1f;
+}
+.islandBody .voiceSlot .voiceAction,
+.islandBody .islandSend {
+  flex: none;
+  min-width: 42px;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--apple);
+  color: var(--ink);
+}
+.islandBody .voiceSlot .capturing {
+  background: white;
+  color: var(--brand);
+}
+.islandBar .voiceAction svg {
+  width: 21px;
+  height: 21px;
+}
+.islandAnswer,
+.questionNote,
+.guideNotice {
+  background: white;
+  border-radius: 22px;
+  box-shadow: var(--mapShadow);
+  margin: 10px 0 0;
+  padding: 15px 17px;
+}
+.guideNotice,
+.questionNote {
+  font-size: 13px;
+  color: var(--body);
+  border-radius: 16px;
+  padding: 12px 16px;
+}
+.islandAnswer {
+  max-height: min(456px, calc(100dvh - 202px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.islandBody .islandBar:has(.voiceStatus) {
+  margin-bottom: 64px;
+}
+.islandBody .askRoute {
+  margin: 0 0 9px;
+}
+.islandBody .askTrip .answerCard {
+  margin-top: 8px;
+}
+.islandBody .askTrip .answerCard h3 {
+  font-size: 18px;
+  letter-spacing: -0.2px;
+}
+.islandBody .askTrip .askPrompts {
+  gap: 6px;
+  margin-top: 12px;
+}
+.islandBody .askTrip .askPrompts button {
+  color: var(--brand-dark);
+  background: var(--sprout);
+  border-radius: 16px;
+  min-height: 40px;
+  padding: 7px 11px;
+}
+.islandBody .askTrip .askPrompts button:hover {
+  background: #def4ce;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .islandCat {
+    animation: peekUp 0.31s cubic-bezier(0.2, 0.75, 0.3, 1.2) both;
+  }
+  .islandBody .islandBar {
+    animation: unfold 0.19s ease-out both;
+  }
+  @keyframes peekUp {
+    from {
+      opacity: 0;
+      transform: translateY(20px) scale(0.6);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes unfold {
+    from {
+      opacity: 0;
+      transform: translateY(-11px) scale(0.94);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+.voiceSlot {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  position: static;
+}
+.voiceAction {
+  width: 42px;
+  height: 42px;
+  gap: 6px;
+  flex: none;
+  cursor: pointer;
+  border-radius: 50%;
+  color: var(--leaf);
+}
+.extendedVoice .voiceAction {
+  width: auto;
+  min-width: 78px;
+}
+.voiceAction.capturing {
+  background: #fdece7;
+  color: #ab3424;
+}
+.voiceAction[aria-disabled='true'] {
+  cursor: progress;
+}
+.voiceStatus {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 5px);
+  right: 0;
+  width: 100%;
+  min-height: 47px;
+  text-align: left;
+  background: #fff3e4;
+  border: 1px solid #f2dac1;
+  color: #7c4811;
+  box-shadow: 0 2px 6px #0b382310;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-radius: 15px;
+  padding: 8px 11px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: normal;
+}
+.voiceStatus.listening {
+  background: #ecf9f0;
+  border-color: #cdebd6;
+  color: #084f37;
+  padding: 2px 4px 2px 14px;
+}
+.voiceStatus button {
+  margin-left: auto;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  color: inherit;
+  border-radius: 50%;
+}
+.voiceBars {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  height: 21px;
+  flex: none;
+}
+.voiceBars i {
+  width: 3px;
+  height: 7px;
+  border-radius: 4px;
+  background: #0b764c;
+}
+.voiceBars i:nth-child(2),
+.voiceBars i:nth-child(4) {
+  height: 14px;
+  animation-delay: -0.28s;
+}
+.voiceBars i:nth-child(3) {
+  height: 19px;
+  animation-delay: -0.48s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .voiceBars i {
+    animation: voiceBeat 0.84s ease-in-out infinite alternate;
+  }
+  @keyframes voiceBeat {
+    0% {
+      transform: scaleY(0.5);
+    }
+    100% {
+      transform: scaleY(1.1);
+    }
+  }
+}
+
+.recentToggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  width: 100%;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 710;
+  min-height: 48px;
+}
+.recentToggle > span {
+  margin-left: auto;
+  position: relative;
+  display: block;
+  flex: none;
+  width: 42px;
+  height: 25px;
+  border-radius: 17px;
+  background: #83908b;
+}
+.recentToggle > span::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #0b221b42;
+}
+.recentToggle[aria-checked='true'] > span {
+  background: var(--leaf);
+}
+.recentToggle[aria-checked='true'] > span::after {
+  left: 20px;
+}
+.recentToggle + p.muted {
+  margin: 0 0 9px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.app .planner .plannerVoice .voiceStatus {
+  width: min(288px, calc(100vw - 84px));
+}
+@media (max-width: 760px) {
+  .miniIsland,
+  .miniIsland.onTrip {
+    left: 50%;
+    translate: -50% 0;
+    width: min(350px, calc(100% - 40px));
+  }
+  .miniIsland.onTrip {
+    top: calc(57px + env(safe-area-inset-top));
+  }
+  .app:not(.expanded):not(.home) .searchWrap {
+    padding: 0 16px 5px;
+    gap: 8px;
+  }
+  .app.showRoad:not(.expanded) aside {
+    height: clamp(307px, 39%, 351px);
+    max-height: calc(100% - 94px);
+  }
+  .app.showRoad.expanded .roadSummary {
+    display: none;
+  }
+  .app.showRoad.expanded aside .handle {
+    height: 100%;
+  }
+}
+@media (min-width: 761px) and (max-width: 840px) {
+  .miniIsland.onTrip {
+    width: calc(100% - var(--side) - 2 * var(--mapInset));
+  }
+}
+@media (max-width: 360px) {
+  .searchPill .startSearch {
+    gap: 7px;
+    padding: 0 7px;
+    font-size: 14px;
+  }
+  .guideButton {
+    margin-right: 1px;
+    width: 44px;
+  }
+  .app:not(.expanded):not(.home) .searchWrap {
+    padding: 0 10px 4px;
+    gap: 4px;
+  }
+  .searchWrap .askThis {
+    gap: 3px;
+    font-size: 12px;
+    padding: 0 0 0 2px;
+  }
+  .askThis img {
+    width: 26px;
+    height: 26px;
+  }
+  .islandBody .islandBar:has(.voiceStatus) {
+    margin-bottom: 77px;
+  }
+  .islandBody .islandBar input::placeholder {
+    font-size: 14px;
+  }
+}
+@media (max-height: 480px) {
+  .islandBody {
+    padding-top: 20px;
+  }
+  .islandClose {
+    top: 25px;
+  }
+  .islandCat {
+    width: 30px;
+    height: 30px;
+    left: calc(50% - 15px);
+  }
+  .miniIsland.onTrip {
+    top: 6px;
+  }
+  .islandAnswer {
+    max-height: calc(100dvh - 105px);
+  }
+}
+
+.map .poiChoice {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+  overflow: visible;
+  border-radius: 50%;
+}
+.poiChoice span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--apple);
+  border: 2px solid white;
+  box-shadow: var(--mapShadow);
+}
+.poiChoice b {
+  position: absolute;
+  background: white;
+  box-shadow: var(--mapShadow);
+  border-radius: 12px;
+  white-space: nowrap;
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.poiChoice.east b {
+  left: calc(100% - 1px);
+}
+.poiChoice.west b {
+  right: calc(100% - 1px);
+}
+.poiChoice:hover span,
+.poiChoice:focus-visible span {
+  background: var(--brand);
+}
+
+.rideSummary .routeBand {
+  gap: 1px 9px;
+}
+.rideSummary .platformName {
+  display: inline-block;
+  border-radius: 7px;
+  padding: 1px 6px;
+  color: var(--brand-dark);
+  background: var(--sprout);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.rideSummary .serviceDirection {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: -0.14px;
+}
+.risk.tight:has(.compactTiming) {
+  padding-block: 3px;
+}
+.risk.tight:has(.compactTiming) > svg {
+  align-self: flex-start;
+  margin-top: 12px;
+}
+.risk.tight .compactTiming summary {
+  display: flex;
+  gap: 9px;
+  min-height: 38px;
+  margin: 0;
+  align-items: center;
+  font-size: 13px;
+}
+.risk.tight .compactTiming summary strong {
+  font-weight: 770;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.risk.tight .compactTiming summary span {
+  margin-left: auto;
+  font-weight: 580;
+  font-size: 13px;
+}
+.risk.tight .compactTiming summary svg {
+  margin: 0;
+}
+.risk.tight .compactTiming p:last-child {
+  margin-bottom: 7px;
+}
+@media (max-width: 360px) {
+  .rideSummary .routeBand {
+    gap: 2px 7px;
+  }
+  .rideSummary .serviceDirection {
+    font-size: 12px;
+  }
+  .rideSummary .routeBand:has(.platformName) .serviceDirection {
+    flex-basis: 100%;
+    margin-bottom: 2px;
+  }
+}
+
+/* Use as much height as the actual choices need, leaving the map legible. */
+dialog:is(.sheet-results, .sheet-search, .sheet-repeat)::backdrop {
+  background: #11201614;
+  backdrop-filter: none;
+}
+dialog.sheet-results .sheetBody {
+  padding-block: 12px max(14px, env(safe-area-inset-bottom));
+}
+dialog.sheet-results .dialogTitle {
+  padding-block: 5px;
+}
+dialog.sheet-results .dialogTitle h2 {
+  font-size: 18px;
+}
+dialog.sheet-results .dialogTitle .iconBtn:focus-visible {
+  outline-offset: -4px;
+}
+.app .choiceList .routeRow {
+  margin-top: 7px;
+  padding: 9px 12px;
+  line-height: 1.35;
+}
+.app .choiceList .routeRow .routes {
+  margin-block: 5px 4px;
+}
+.app .choiceList .routeRow .meta {
+  line-height: 1.45;
+}
+.app .choiceList h3 {
+  font-size: 15px;
+  margin: 0 0 8px;
+}
+.app .choiceList .transportTabs {
+  margin-top: 6px;
+}
+.app .choiceList .disclosure {
+  margin-block: 7px 0;
+}
+.risk.tight .compactTiming summary span {
+  text-align: right;
+  text-wrap: balance;
+}
+@media (max-width: 760px) {
+  .app.home:not(.expanded)
+    aside:has(.planner.pickDestination form :is(.placeChoices, .matchedPlace, .bindShortcut)):not(
+      :has(.notice, .voiceStatus)
+    ) {
+    height: auto;
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: min(56%, calc(100% - 78px));
+  }
+  .app.home:not(.expanded)
+    aside:has(.planner.pickDestination form :is(.placeChoices, .matchedPlace, .bindShortcut))
+    .plannerScroll {
+    flex: 0 1 auto;
+    padding-bottom: max(13px, env(safe-area-inset-bottom));
+  }
+  .planner.pickDestination:has(.placeChoices) > .disclosure {
+    margin-top: 6px;
+  }
+}
+@media (max-width: 355px) {
+  .risk.tight .compactTiming summary {
+    gap: 5px;
+  }
+  .risk.tight .compactTiming summary span {
+    font-size: 12px;
+  }
+}
+
+/* The native dialog is still dismissible. The map fits the uncovered region. */
+.app:has(dialog .choiceList)
+  :is(main > aside, .discoveryBar, .mapSignature, .mapActions, .mapTools, .resumeCard, .mapWarning) {
+  display: none;
+}
+.app dialog:has(.choiceList)::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.app dialog:has(.choiceList) .dialogTitle {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  padding: 0;
+  border: none;
+  z-index: 1;
+}
+.app dialog:has(.choiceList) .dialogTitle h2 {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.app dialog:has(.choiceList) .sheetBody {
+  padding-top: 12px;
+}
+.app dialog:has(.choiceList) .choiceList h3 {
+  font-size: 14.5px;
+  margin-right: 27px;
+  line-height: 1.4;
+  min-height: 25px;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.app dialog:has(.choiceList) .choiceList > .backLink {
+  margin-top: 0;
+  min-height: 34px;
+}
+.recommendationPin {
+  position: absolute;
+  top: calc(var(--mapInset) + env(safe-area-inset-top));
+  left: var(--mapInset);
+  display: flex;
+  align-items: center;
+  color: #f1ffed;
+  background: #163e2c;
+  box-shadow: 0 2px 8px #092c172b;
+  font-size: 12.5px;
+  line-height: 1.3;
+  font-weight: 710;
+  padding: 8px 13px;
+  z-index: 2;
+  max-width: calc(100% - 2 * var(--mapInset));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 24px;
+  pointer-events: none;
+}
+.app:not(:has(dialog .choiceList)) .recommendationPin {
+  display: none;
+}
+@media (min-width: 761px) {
+  .app dialog:has(.choiceList) {
+    width: var(--side);
+    margin: 0 auto 0 0;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    box-shadow: 3px 0 18px #1329171c;
+  }
+  .app dialog:has(.choiceList) .sheetInner {
+    max-height: 100%;
+  }
+  .app:has(dialog .choiceList) main {
+    margin-left: var(--side);
+  }
+}
+@media (max-width: 760px) {
+  .app:has(dialog .choiceList) main {
+    margin-bottom: calc(var(--sheet-height, 50dvh) - 17px);
+  }
+  .app dialog:has(.choiceList) .sheetInner {
+    max-height: min(62dvh, 620px);
+  }
+  .app:has(dialog .choiceList) .credits {
+    bottom: 17px;
+  }
+  .app:has(.miniIsland.onTrip) .mapActions {
+    visibility: hidden;
+  }
+  .miniIsland.onTrip {
+    top: calc(5px + env(safe-area-inset-top));
+  }
+  .risk.tight .compactTiming summary span {
+    line-height: 1.35;
+  }
+}
+@media (max-height: 650px) and (max-width: 760px) {
+  .app dialog:has(.choiceList) .routeRow {
+    padding-block: 6px;
+  }
+  .app dialog:has(.choiceList) .routes {
+    margin-block: 2px;
+  }
+  .app dialog:has(.choiceList) .rowTime {
+    font-size: 18px;
+  }
+  .app dialog:has(.choiceList) .sheetBody {
+    padding-top: 10px;
+  }
+  .app .miniIsland.onTrip .islandAnswer {
+    padding-block: 9px;
+  }
+  .app:has(.miniIsland.onTrip .islandAnswer) .searchWrap {
+    visibility: hidden;
+  }
+}
+
+/* Keep the original departure visible on short phones even with details open. */
+.app .miniIsland .answerCard h3,
+.app .miniIsland .answerCard p {
+  text-wrap: pretty;
+}
+.islandBody .askTrip .answerCard h3 {
+  letter-spacing: -0.25px;
+}
+@media (max-width: 365px) {
+  .app .miniIsland.onTrip {
+    width: calc(100% - 24px);
+  }
+  .app .miniIsland.onTrip .islandAnswer {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 760px) and (max-height: 650px) {
+  .app .miniIsland.onTrip .islandBody {
+    padding-top: 25px;
+  }
+  .app .miniIsland.onTrip .islandClose {
+    top: 30px;
+  }
+  .app .miniIsland.onTrip .islandCat {
+    width: 36px;
+    height: 36px;
+    left: calc(50% - 18px);
+  }
+  .app .miniIsland.onTrip .islandAnswer {
+    margin-top: 7px;
+    max-height: min(43dvh, 250px);
+    padding-block: 8px;
+  }
+  .app .miniIsland.onTrip .answerCard h3 {
+    font-size: 16px;
+    margin-block: 3px;
+  }
+  .app .miniIsland.onTrip .answerCard .answerMath[open] dl {
+    margin-top: 6px;
+  }
+  .app .miniIsland.onTrip .answerCard .answerMath[open] dl > div {
+    padding-block: 4px;
+  }
+  .app .miniIsland.onTrip .islandAnswer:has(.answerMath[open]) .askPrompts {
+    display: none;
+  }
+  .app .miniIsland.onTrip .islandAnswer:has(.answerMath:not([open])) .askPrompts {
+    bottom: 8px;
+  }
+  .app:has(.miniIsland.onTrip .islandAnswer) .mapTools {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guideButton .catWave i {
+    animation: voiceBeat 0.5s 0.5s ease-in-out 2 alternate;
+  }
+  .guideButton .catWave i:nth-child(2) {
+    animation-delay: 0.32s;
+  }
+  .guideButton .catWave i:nth-child(3) {
+    animation-delay: 0.14s;
+  }
+}
+
+.app dialog:has(.choiceList) .dialogTitle .iconBtn {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.app dialog:has(.choiceList) .choiceList h3 {
+  margin-right: 35px;
+}
+.app .searchPill .guideButton {
+  width: auto;
+  display: flex;
+  min-width: 44px;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  padding-left: 5px;
+  margin-right: 10px;
+  border-radius: 24px;
+}
+.guideWord {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--brand-dark);
+  white-space: nowrap;
+}
+.searchPill .guideButton:hover {
+  background: var(--sprout);
+}
+@media (max-width: 365px) {
+  .app .searchPill .guideButton {
+    gap: 4px;
+    margin-right: 6px;
+    padding-left: 2px;
+  }
+  .guideWord {
+    font-size: 12px;
+  }
+  .app .searchPill .startSearch {
+    font-size: 14px;
+    gap: 5px;
+    padding-inline: 6px;
+    white-space: nowrap;
+  }
+  .app .guideButton img {
+    width: 34px;
+    height: 34px;
+  }
+}
+@media (max-width: 400px) {
+  .app .searchPill .guideButton.demoVoice .guideWord {
+    display: none;
+  }
+}
+@media (max-width: 315px) {
+  .guideWord {
+    display: none;
+  }
+}
+@media (max-width: 760px) and (max-height: 650px) {
+  .app .miniIsland.onTrip .answerCard .timingMath[open] dl > div:nth-child(3) {
+    display: none;
+  }
+}
+
+.app dialog .dialogTitle .iconBtn,
+.app .miniIsland .islandClose {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  flex: none;
+}
+@media (max-width: 760px) {
+  .app:not(.expanded):not(.home):has(.miniIsland.onTrip .answerMath[open]) aside {
+    max-height: max(125px, calc(100% - var(--ask-height, 318px) - 14px - env(safe-area-inset-top)));
+  }
+  .app:not(.expanded):not(.home):has(.miniIsland.onTrip .answerMath[open]) .searchWrap {
+    display: none;
+  }
+  .app .miniIsland.onTrip .timingMath[open] dl > div:nth-child(3) {
+    display: none;
+  }
+  .app .miniIsland.onTrip .islandAnswer:has(.timingMath[open]) .askPrompts {
+    display: none;
+  }
+}
+@media (max-width: 760px) and (max-height: 650px) {
+  .app:not(.expanded):not(.home):has(.miniIsland.onTrip .islandAnswer) aside {
+    max-height: max(125px, calc(100% - var(--ask-height, 224px) - 14px - env(safe-area-inset-top)));
+  }
+  .app:not(.expanded):not(.home):has(.miniIsland.onTrip .islandAnswer) .searchWrap {
+    display: none;
+  }
+}

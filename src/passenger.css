@@ -1,0 +1,594 @@
+/* Journey search fits the same sheet as the selected route. */
+.plannerScroll {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--stroke) transparent;
+  padding: 23px 24px max(22px, env(safe-area-inset-bottom));
+  font-size: 14px;
+  line-height: 1.5;
+}
+.planHead,
+.quickHead,
+.locatorRow,
+.networkHint,
+.scenarioBox h4,
+.endpoint,
+.homeExpand {
+  display: flex;
+  align-items: center;
+}
+.planHead,
+.quickHead,
+.locatorRow,
+.networkHint {
+  justify-content: space-between;
+}
+.planHead {
+  min-height: 35px;
+  margin-bottom: 14px;
+}
+.planHead h1 {
+  font-size: 25px;
+  letter-spacing: -0.9px;
+  line-height: 1.3;
+  margin: 0;
+}
+.planHead > span,
+.locatorRow span,
+.quickHead .link {
+  font-size: 12px;
+}
+.planHead > span,
+.locatorRow span {
+  color: var(--muted);
+}
+.planHead > strong {
+  font-size: 15px;
+}
+.planHead .link,
+.quickHead .link {
+  min-height: 36px;
+}
+.networkHint {
+  gap: 8px;
+  background: #fff4df;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #704017;
+  line-height: 1.5;
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+.networkHint .link {
+  flex: none;
+  min-height: 34px;
+}
+.planner .inputBlock {
+  padding-left: 14px;
+  padding-right: 51px;
+}
+.endpoint {
+  position: relative;
+  gap: 3px;
+}
+.endpoint + .endpoint {
+  border-top: 1px solid var(--line);
+}
+.endpoint label {
+  flex: auto;
+  min-width: 0;
+  height: auto;
+  min-height: 51px;
+  gap: 11px;
+}
+.endpoint .fieldValue {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-width: 0;
+  padding: 9px 0;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.fieldValue > span {
+  font-weight: 750;
+}
+.fieldValue input {
+  font-size: 14px;
+  line-height: 1.45;
+  display: block;
+}
+.fieldValue input::placeholder {
+  color: var(--muted);
+}
+.resolved .fieldValue input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+}
+.resolved .fieldValue:focus-within span {
+  visibility: hidden;
+}
+.resolved .fieldValue:focus-within input {
+  opacity: 1;
+}
+.endpoint.target .placeDot {
+  box-shadow: 0 0 0 4px #15251712;
+}
+.endpoint.target .dest {
+  box-shadow: 0 0 0 4px #ef554014;
+}
+.clearPoint {
+  width: 33px;
+  height: 38px;
+  flex: none;
+  color: var(--muted);
+}
+.clearPoint:hover {
+  color: var(--brand-dark);
+}
+.planner .swap {
+  height: 39px;
+  width: 39px;
+  right: 8px;
+}
+.locatorRow {
+  gap: 8px;
+  min-height: 42px;
+}
+.locatorRow .link {
+  height: 42px;
+  font-size: 13px;
+}
+.planner .primary.wide {
+  margin-top: 9px;
+  min-height: 47px;
+}
+.planner .primary:disabled {
+  background: var(--line);
+  color: var(--muted);
+  opacity: 1;
+  box-shadow: none;
+}
+.planner .disclosure {
+  margin: 10px 0 15px;
+  line-height: 1.58;
+  color: var(--muted);
+}
+.quickHead {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.quickHead h4 {
+  margin: 8px 0;
+}
+.quickList .listItem {
+  min-height: 49px;
+  gap: 12px;
+  padding: 9px 4px;
+  font-size: 13px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.quickList .listItem > svg:first-child {
+  color: var(--brand);
+}
+.quickList .listItem > svg:last-child {
+  margin-left: auto;
+}
+.quickList .listItem:last-child {
+  border: 0;
+}
+.oldLocation,
+.risk .pastWarning {
+  font-size: 12px;
+  line-height: 1.65;
+  margin: 8px 0;
+  color: #7b4811;
+}
+.risk .pastWarning {
+  margin-bottom: 0;
+  font-weight: 600;
+}
+.demoEntry {
+  pointer-events: auto;
+}
+.demoEntry:hover {
+  background: #fffaf1;
+}
+.scenarioBox {
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 13px 15px 9px;
+  margin: 4px 0 19px;
+}
+.scenarioBox h4 {
+  gap: 7px;
+  margin: 0 0 5px;
+}
+.scenarioBox p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.simulate {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  margin: 12px 0 5px;
+}
+.simulate button {
+  font-size: 13px;
+  flex: 1;
+  background: white;
+  min-height: 42px;
+  border: 1px solid var(--sprout);
+  font-weight: 680;
+  border-radius: 9px;
+}
+.simulate button:nth-child(2) {
+  flex: 1.7;
+}
+.simulate button[aria-pressed='true'] {
+  color: var(--brand);
+  background: var(--sprout);
+  border-color: var(--rim);
+}
+.scenarioBox > .link {
+  min-height: 38px;
+  font-size: 13px;
+}
+.sources {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+}
+.sources summary {
+  font-size: 13px;
+  font-weight: 720;
+  cursor: pointer;
+  padding: 12px 0;
+}
+.sources .muted {
+  margin-top: 0;
+}
+.appVersion {
+  margin-top: 15px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.stepTime s {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration-thickness: 1.5px;
+}
+.stepTime strong {
+  display: block;
+  color: #8d420a;
+  font-size: 14px;
+}
+.departureShift {
+  color: #873810;
+  background: #fff1dd;
+  border-radius: 7px;
+  padding: 2px 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.homeExpand {
+  width: 100%;
+  min-height: 38px;
+  font-size: 14px;
+  color: var(--brand);
+  font-weight: 680;
+}
+.landmark,
+.focusPoint {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+.landmark {
+  width: 44px;
+  height: 44px;
+  color: var(--brand);
+}
+.landmark.sight {
+  color: var(--brand);
+}
+.landmark span {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  background: #fff;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow:
+    0 2px 6px #15251742,
+    0 0 0 1px #15251721;
+}
+.landmark.station span {
+  background: var(--brand);
+  color: #fff;
+}
+.landmark b,
+.focusPoint b {
+  position: absolute;
+  top: calc(100% - 3px);
+  white-space: nowrap;
+  line-height: 1.25;
+  font-size: 12px;
+  font-weight: 810;
+  color: var(--brand-dark);
+  background: #ffffffed;
+  padding: 4px 7px;
+  border-radius: 7px;
+  box-shadow: 0 1px 6px #15251716;
+}
+.landmark:disabled {
+  opacity: 1;
+  pointer-events: none;
+}
+.landmark:hover span,
+.landmark:focus-visible span {
+  box-shadow:
+    0 0 0 5px #15251733,
+    0 2px 7px #15251766;
+}
+.landmark:hover b {
+  background: #fff;
+  color: var(--brand);
+}
+.focusPoint {
+  pointer-events: none;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.focusPoint i {
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--brand);
+  background: #15251736;
+  box-shadow: 0 0 0 4px #fff9;
+  border-radius: 50%;
+}
+.focusPoint b {
+  width: max-content;
+  top: auto;
+  bottom: calc(100% + 8px);
+  max-width: min(64vw, 280px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  padding: 8px 12px;
+  background: var(--brand-dark);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.myDot.selectable {
+  pointer-events: auto;
+}
+@media (max-width: 760px) {
+  .home aside {
+    height: 62%;
+  }
+  .home:has(.choiceList) aside {
+    height: 69%;
+  }
+  .home.expanded aside {
+    min-height: 80px;
+    padding-bottom: max(9px, env(safe-area-inset-bottom));
+    height: auto;
+  }
+  .home.expanded .plannerScroll {
+    display: none;
+  }
+  .plannerScroll {
+    padding: 0 17px max(22px, env(safe-area-inset-bottom));
+  }
+  .plannerScroll .planHead {
+    margin: 0 0 8px;
+    min-height: 32px;
+  }
+  .planHead h1 {
+    font-size: 22px;
+  }
+  .planner .inputBlock {
+    padding-left: 13px;
+    padding-right: 47px;
+  }
+  .fieldValue input {
+    font-size: 16px;
+  }
+  .fieldValue input::placeholder {
+    font-size: 14px;
+  }
+  .endpoint label {
+    min-height: 46px;
+  }
+  .planner .swap {
+    height: 38px;
+    width: 38px;
+    right: 6px;
+  }
+  .planner .primary.wide {
+    margin-top: 7px;
+    min-height: 44px;
+    height: 44px;
+  }
+  .planner .disclosure {
+    margin: 9px 0;
+  }
+  .landmark span {
+    width: 26px;
+    height: 26px;
+  }
+  .landmark b {
+    font-size: 10.5px;
+    padding: 3px 5px;
+    top: calc(100% - 6px);
+  }
+  .mapTools {
+    bottom: 34px;
+  }
+  .mapTools button {
+    width: 39px;
+    height: 39px;
+  }
+  .modeTag.demoEntry {
+    height: 38px;
+  }
+}
+@media (max-width: 760px) and (max-height: 710px) {
+  .home:not(.expanded) aside {
+    height: 69%;
+  }
+  .plannerScroll {
+    padding-inline: 13px;
+  }
+  .home .planHead {
+    min-height: 28px;
+    margin-bottom: 5px;
+  }
+  .planHead h1 {
+    font-size: 20px;
+  }
+  .endpoint label {
+    min-height: 43px;
+    gap: 8px;
+  }
+  .locatorRow,
+  .locatorRow .link {
+    min-height: 36px;
+    height: 36px;
+  }
+  .home .planner .primary.wide {
+    margin-top: 5px;
+  }
+  .home .mapTools {
+    bottom: 33px;
+  }
+  .home:not(.expanded) .mapTools button {
+    height: 36px;
+    width: 36px;
+  }
+  .home:not(.expanded) .landmark b {
+    display: none;
+  }
+  .home .quickList .listItem {
+    min-height: 45px;
+  }
+}
+@media (max-width: 760px) and (max-height: 500px) {
+  .home:not(.expanded) aside {
+    height: 82%;
+  }
+  .home:not(.expanded) .landmark {
+    display: none;
+  }
+  .home .appVersion {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .simulate button {
+    font-size: 12px;
+  }
+  .scenarioBox {
+    padding: 10px;
+  }
+  .stepTime strong {
+    font-size: 12px;
+  }
+  .home .planHead > span {
+    font-size: 11px;
+  }
+  .planner .inputBlock {
+    padding-right: 45px;
+    padding-left: 10px;
+  }
+  .endpoint label {
+    gap: 8px;
+  }
+  .fieldValue input::placeholder {
+    font-size: 12px;
+  }
+  .clearPoint {
+    width: 29px;
+  }
+  .planHead .link {
+    min-height: 29px;
+  }
+}
+.fieldValue > span small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.45;
+  font-weight: 550;
+}
+.stopCue {
+  gap: 4px;
+  font-size: 12px;
+  color: var(--brand);
+  min-height: 27px;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+.stopCue:hover {
+  color: var(--brand);
+}
+.stopCue span {
+  color: var(--muted);
+  flex: none;
+}
+.stopCue b {
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .stopCue {
+    min-height: 25px;
+  }
+}
+@media (max-width: 360px) {
+  .stopCue {
+    font-size: 11px;
+  }
+}
+@media (max-width: 760px) {
+  .app.expanded:not(.home) .handle {
+    min-height: 40px;
+  }
+  .backToSteps {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 13px;
+    color: var(--brand);
+    font-weight: 720;
+  }
+  .app.expanded aside:has(.backToSteps) {
+    height: auto;
+  }
+}
+@media (display-mode: standalone) {
+  .app {
+    padding-top: env(safe-area-inset-top);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+}

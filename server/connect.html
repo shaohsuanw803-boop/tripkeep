@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>连接服务 · Tripkeep</title>
+    <link rel="icon" href="/green-cat.svg" />
+    <style nonce="__NONCE__">
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f3f7f2;
+        color: #182b25;
+        font:
+          15px/1.6 'Segoe UI',
+          'PingFang SC',
+          'Microsoft YaHei UI',
+          sans-serif;
+      }
+      main {
+        max-width: 556px;
+        margin: auto;
+        padding: clamp(16px, 4vh, 46px) 18px 36px;
+      }
+      header,
+      section header,
+      .foot,
+      form,
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      header {
+        justify-content: space-between;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 18px;
+        font-weight: 750;
+        letter-spacing: -0.3px;
+      }
+      .logo {
+        display: grid;
+        place-items: center;
+        background: #c6f095;
+        border-radius: 14px;
+        width: 40px;
+        height: 40px;
+      }
+      main > header a {
+        text-decoration: none;
+        color: #226450;
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        font-weight: 600;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 26px;
+        letter-spacing: -0.7px;
+        line-height: 1.4;
+        margin: 25px 0 4px;
+      }
+      h2 {
+        font-size: 17px;
+        letter-spacing: -0.15px;
+        line-height: 1.45;
+      }
+      p,
+      small {
+        font-size: 13px;
+        color: #52645e;
+      }
+      a {
+        color: #126453;
+        text-underline-offset: 3px;
+      }
+      section {
+        background: #fff;
+        border: 1px solid #dce7dd;
+        border-radius: 24px;
+        margin: 16px 0;
+        padding: 20px;
+        box-shadow: 0 4px 14px #183b2e05;
+      }
+      section header span {
+        color: #596b64;
+        font-size: 12px;
+        background: #f3f6f2;
+        padding: 3px 9px;
+        border-radius: 15px;
+        white-space: nowrap;
+      }
+      section header span[aria-current='true'] {
+        color: #105747;
+        background: #e4f7e6;
+      }
+      section p {
+        margin: 8px 0 12px;
+        overflow-wrap: anywhere;
+      }
+      section a {
+        font-weight: 600;
+      }
+      input,
+      button,
+      select {
+        font: inherit;
+        min-width: 0;
+        min-height: 45px;
+        border-radius: 13px;
+        border: 1px solid #cbdad1;
+      }
+      input,
+      select {
+        width: 100%;
+        color: #192f27;
+        padding: 7px 11px;
+        background: #fbfcfa;
+        font-size: 16px;
+      }
+      input {
+        flex: 1;
+      }
+      input::placeholder {
+        color: #68796f;
+        font-size: 14px;
+      }
+      button {
+        background: #194a3b;
+        border-color: #194a3b;
+        color: white;
+        cursor: pointer;
+        flex: none;
+        padding: 7px 17px;
+        font-weight: 650;
+        font-size: 14px;
+      }
+      button:disabled {
+        opacity: 0.54;
+        cursor: default;
+      }
+      button:enabled:hover {
+        background: #0a3529;
+      }
+      button.drop {
+        color: #28443b;
+        background: white;
+        border-color: #d9e3dc;
+      }
+      button.drop:hover {
+        background: #eff5f2;
+      }
+      form {
+        margin: 10px 0 0;
+      }
+      select {
+        font-size: 14px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      output {
+        display: block;
+        font-size: 13px;
+        color: #0e6352;
+        line-height: 1.6;
+        overflow-wrap: anywhere;
+      }
+      output:not(:empty) {
+        margin-top: 11px;
+      }
+      output.issue {
+        color: #8a4318;
+      }
+      output.issue:not(:empty) {
+        background: #fff7ef;
+        border-radius: 13px;
+        padding: 10px 12px;
+      }
+      output strong {
+        display: block;
+        margin-bottom: 3px;
+        font-size: 13px;
+      }
+      output a {
+        color: inherit;
+      }
+      .foot {
+        justify-content: space-between;
+        padding: 3px 3px 0;
+        flex-wrap: wrap;
+      }
+      .foot a {
+        font-size: 14px;
+        font-weight: 650;
+        min-height: 42px;
+        display: flex;
+        align-items: center;
+      }
+      :focus-visible {
+        outline: 3px solid #5eac9a;
+        outline-offset: 2px;
+      }
+      @media (max-width: 390px) {
+        main {
+          padding: 14px 12px 24px;
+        }
+        h1 {
+          font-size: 23px;
+          margin-top: 17px;
+        }
+        section {
+          padding: 16px;
+          border-radius: 21px;
+        }
+        button {
+          padding-inline: 12px;
+        }
+        form {
+          gap: 7px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <span class="logo"><img width="32" height="32" alt="" src="/green-cat.svg" /></span>Tripkeep
+        </div>
+        <a href="/?view=map">打开地图 ↗</a>
+      </header>
+      <h1>连接实时服务</h1>
+      <p>两项可单独连接。密钥只存在本机服务内存里，断开或停止服务后清除。请勿把密钥发到聊天中。</p>
+      <section id="vic">
+        <header>
+          <h2>维州实时车况</h2>
+          <span>检查中</span>
+        </header>
+        <p>
+          <a href="https://opendata.transport.vic.gov.au/" target="_blank" rel="noreferrer"
+            >登录维州交通官网 ↗</a
+          >，依次点 My Account → Profile → API tokens。连接时读取一次电车班次，不需要你的位置。
+        </p>
+        <form autocomplete="off">
+          <input
+            type="password"
+            autocomplete="new-password"
+            spellcheck="false"
+            autocapitalize="none"
+            aria-label="维州交通 API Key"
+            placeholder="维州 API Key"
+            maxlength="512"
+            required
+          />
+          <button type="submit" disabled>验证连接</button>
+          <button type="button" class="drop" hidden>断开</button>
+        </form>
+        <output role="status" aria-live="polite"></output>
+      </section>
+      <section id="ai">
+        <p id="legacy" hidden>这个窗口仍在用旧服务。请打开新版连接页进行诊断。维州车况仍可使用。</p>
+        <header>
+          <h2>智谱 GLM-4.7-Flash</h2>
+          <span>检查中</span>
+        </header>
+        <p id="which">
+          <a href="https://bigmodel.cn/usercenter/proj-mgmt/apikeys" target="_blank" rel="noreferrer"
+            >申请智谱密钥 ↗</a
+          ><span>，选择「模型标准 API」。</span>仅测试「从 P0 去 P1」，不发真实地址。
+        </p>
+        <select aria-label="选择密钥的签发平台">
+          <option value="glm-cn">智谱国内站 · BigModel</option>
+          <option value="qianwen-cn" disabled>千问 AI 平台（北京）</option>
+          <option value="qwen-cn">千问 · 阿里云百炼（北京）</option>
+          <option value="qwen">千问 · 阿里云百炼（新加坡）</option>
+          <option value="glm">智谱国际站 · Z.ai</option>
+        </select>
+        <form autocomplete="off">
+          <input
+            type="password"
+            autocomplete="new-password"
+            spellcheck="false"
+            autocapitalize="none"
+            aria-label="智谱 API Key"
+            placeholder="智谱 API Key"
+            maxlength="1024"
+            required
+          />
+          <button type="submit" disabled>验证连接</button>
+          <button type="button" class="drop" hidden>断开</button>
+        </form>
+        <output role="status" aria-live="polite"></output>
+      </section>
+      <p>
+        <a href="/?view=tram">试查电车 →</a>
+        选中班次，点铃铛开启车况提醒。想试智谱或千问，请在设置里打开「听不懂时用云端」，仅本次打开有效。
+      </p>
+      <div class="foot">
+        <a href="/?view=settings">打开设置与隐私 →</a
+        ><a
+          href="https://opendata.transport.vic.gov.au/Help-And-Support"
+          target="_blank"
+          rel="noreferrer"
+          >维州申请图解 ↗</a
+        >
+      </div>
+      <noscript>请在本机浏览器开启 JavaScript 后重试。</noscript>
+    </main>
+    <script nonce="__NONCE__">
+      'use strict'
+      const root = '/api/tripkeep/connect'
+      const el = (id) => document.getElementById(id)
+      const choose = el('ai').querySelector('select')
+      const controls = [el('vic'), el('ai')]
+      const state = new Map()
+      const pending = new Set()
+      const labels = {
+        denied: '密钥或权限不正确，请核对平台和密钥。',
+        quota: '该接口暂时限制请求。请稍后再试。',
+        provider: '平台未接受验证请求，请检查服务状态。',
+        incomplete: '请复制完整密钥，不能用密钥编号或带省略号的内容。',
+        wrongProduct: '请使用所选平台的按量付费 API Key。编程套餐密钥不能用于此处。',
+        busy: '正在验证，请稍候。',
+        missing: '连接状态已变化，请刷新本页。',
+        locked: '已有配置，请刷新后核对。',
+        invalid: '格式不对。请只粘贴密钥本身。',
+        unreachable: '暂时无法连接服务，请检查网络。',
+        response: '平台已响应，但结果未通过应用校验。',
+        timeout: '等待平台响应超时。请检查网络后重试。',
+      }
+      function text(section, value, issue = false) {
+        const out = section.querySelector('output')
+        out.className = issue ? 'issue' : ''
+        out.textContent = value
+      }
+      const platforms = {
+        'glm-cn': {
+          name: '智谱',
+          title: '智谱 GLM-4.7-Flash',
+          label: '智谱 API Key',
+          link: 'https://bigmodel.cn/usercenter/proj-mgmt/apikeys',
+          help: '申请智谱密钥',
+          detail: '，选择「模型标准 API」。',
+          limits: 'https://bigmodel.cn/usercenter/proj-mgmt/rate-limits',
+        },
+        glm: {
+          name: '智谱国际站',
+          title: 'Z.ai GLM-4.7-Flash',
+          label: 'Z.ai API Key',
+          link: 'https://z.ai/manage-apikey/apikey-list',
+          help: '申请 Z.ai 密钥',
+          detail: '，选择 Standard API Key。',
+          limits: 'https://docs.z.ai/api-reference/api-code',
+        },
+        'qianwen-cn': {
+          name: '千问 AI 平台',
+          title: '千问 Qwen3.7-Flash',
+          label: '千问 AI 平台 API Key',
+          link: 'https://platform.qianwenai.com/home/api-keys',
+          help: '管理千问 API Key',
+          detail: '。粘贴北京按量付费密钥，保留点号。验证可能计费。',
+          limits: 'https://platform.qianwenai.com/docs/api-reference/preparation/error-messages',
+        },
+        'qwen-cn': { name: '阿里云百炼（北京）', title: '千问 Qwen3.7-Flash' },
+        qwen: { name: '阿里云百炼（新加坡）', title: '千问 Qwen3.7-Flash' },
+        victoria: { name: '维州交通' },
+      }
+      const cooling = new Map()
+      let clock
+      const serviceOf = (s) => state.get(s)?.id || (s.id === 'vic' ? 'victoria' : choose.value)
+      function site() {
+        const info = platforms[choose.value]
+        const a = el('which').querySelector('a')
+        const input = el('ai').querySelector('input')
+        el('ai').querySelector('h2').textContent = info.title
+        input.placeholder = info.label || '百炼 API Key'
+        input.setAttribute('aria-label', input.placeholder)
+        a.href = info.link || 'https://help.aliyun.com/zh/model-studio/get-api-key'
+        a.textContent = (info.help || '百炼密钥说明') + ' ↗'
+        el('which').querySelector('span').textContent =
+          info.detail || '。选密钥签发地，使用标准 API，验证可能按量计费。'
+      }
+      function report(s, service, reply, status) {
+        const platform = platforms[service]
+        const output = s.querySelector('output')
+        const top = document.createElement('strong')
+        let hint = reply.message || labels[reply.error] || '验证未完成，请重试。'
+        if (reply.source === 'local') {
+          top.textContent = 'Tripkeep 本机 · 未发往' + platform.name
+          if (reply.error === 'quota') hint = '该平台在 60 秒内已验证 8 次。倒计时结束后可再试。'
+          if (reply.error === 'wrongProduct' && (service === 'glm-cn' || service === 'glm'))
+            hint = '这是千问工作空间密钥。请在上方选择签发密钥的千问平台。'
+          if (reply.error === 'incomplete' && service === 'glm-cn')
+            hint = '请复制含英文点号的完整密钥，点号前后都要有内容。'
+        } else if (reply.source === 'provider') {
+          top.textContent =
+            platform.name +
+            '接口 · HTTP ' +
+            (reply.status || status) +
+            (reply.code ? ' · ' + reply.code : '')
+        } else if (reply.source === 'verify') {
+          top.textContent = 'Tripkeep 核验失败 · 接口返回 HTTP ' + reply.status
+          if (service !== 'victoria') hint = '接口已响应，但没有正确识别测试中的起点和终点。'
+        } else if (reply.source === 'network') {
+          top.textContent = '网络连接 · 未取得有效响应'
+        } else {
+          top.textContent = '未能确定来源 · HTTP ' + status
+        }
+        const seconds = Number.isSafeInteger(reply.retryAfter) ? reply.retryAfter : 0
+        if (seconds > 0) {
+          const time = Date.now() + seconds * 1000
+          if (seconds <= 300) cooling.set(service, time)
+          if (reply.source !== 'local')
+            hint +=
+              ' 平台建议等待 ' +
+              (seconds < 60 ? seconds + ' 秒' : Math.ceil(seconds / 60) + ' 分钟') +
+              '。'
+        }
+        text(s, '', true)
+        output.append(top, document.createTextNode(hint))
+        if (reply.source === 'provider' && reply.status === 429 && service !== 'victoria') {
+          const link = document.createElement('a')
+          link.href = platform.limits || 'https://help.aliyun.com/zh/model-studio/error-code'
+          link.target = '_blank'
+          link.rel = 'noreferrer'
+          link.textContent = service === 'glm-cn' ? ' 查看速率限制 ↗' : ' 查看平台说明 ↗'
+          output.append(link)
+        }
+      }
+      function tick() {
+        clearTimeout(clock)
+        let running = false
+        for (const s of controls) {
+          const btn = s.querySelector('button')
+          const item = state.get(s)
+          if (!item || pending.has(s) || item.legacy) continue
+          const wait = Math.ceil(((cooling.get(serviceOf(s)) || 0) - Date.now()) / 1000)
+          btn.disabled = wait > 0
+          btn.textContent = wait > 0 ? wait + ' 秒后重试' : item.id ? '重新验证' : '验证连接'
+          if (wait > 0) running = true
+        }
+        if (running) clock = setTimeout(tick, 500)
+      }
+      choose.addEventListener('change', () => {
+        el('ai').querySelector('input').value = ''
+        text(el('ai'), '')
+        site()
+        tick()
+      })
+      function render(s) {
+        const item = state.get(s)
+        const input = s.querySelector('input')
+        const btn = s.querySelector('button')
+        const drop = s.querySelector('.drop')
+        const badge = s.querySelector('header span')
+        const busy = pending.has(s)
+        btn.disabled = !item || busy
+        drop.disabled = !item || busy
+        if (!item) return
+        const active = !!item.id
+        if (s.id === 'ai') {
+          if (active) choose.value = item.id
+          choose.disabled = busy || active || item.legacy
+          el('legacy').hidden = !item.legacy
+          el('which').hidden = item.legacy
+          if (!item.legacy) site()
+        }
+        badge.textContent = active ? (item.fixed ? '本机已配置' : '已连接') : '未连接'
+        badge.setAttribute('aria-current', String(active))
+        input.disabled = busy || active || !!item.legacy
+        input.hidden = active || !!item.legacy
+        btn.hidden = !!item.legacy
+        drop.hidden = !active || item.fixed
+        if (busy) btn.textContent = '正在验证…'
+        tick()
+      }
+      function selectQianwen() {
+        if (location.hash !== '#qianwen' || choose.disabled) return
+        const option = choose.querySelector('[value="qianwen-cn"]')
+        if (option.disabled) return
+        if (choose.value !== option.value) {
+          choose.value = option.value
+          choose.dispatchEvent(new Event('change'))
+        }
+        el('ai').scrollIntoView({ block: 'center' })
+      }
+      async function init() {
+        try {
+          const res = await fetch(root + '/state', {
+            cache: 'no-store',
+            credentials: 'omit',
+            redirect: 'error',
+          })
+          if (!res.ok) throw new Error()
+          const data = await res.json()
+          state.set(el('vic'), { id: data.victoria ? 'victoria' : null, fixed: !!data.fixedVictoria })
+          state.set(el('ai'), { id: data.ai, fixed: !!data.fixedAI, legacy: data.setupVersion !== 2 })
+          choose.querySelector('[value="qianwen-cn"]').disabled = data.qianwenPlatform !== true
+          controls.forEach(render)
+          selectQianwen()
+          window.addEventListener('hashchange', selectQianwen)
+        } catch {
+          for (const s of controls) text(s, '请重新启动本机预览，再刷新此页。', true)
+        }
+      }
+      // Show only fixed guidance. Never echo or retain any part of the submitted key.
+      function qwenHint(key) {
+        if (key.includes('...') || /[*"'{}…]/u.test(key))
+          return '密钥列表中的星号是遮罩。请粘贴创建时保存的完整密钥，不加引号。'
+        if (/^sk-sp-/iu.test(key))
+          return '这是套餐专用密钥。此处仅支持按量付费 API Key，切换地域不能解决。'
+        if (/^sk-cp-/iu.test(key)) return '此密钥前缀不适用于当前接口。请选择按量付费 API Key。'
+        if (!/^sk-.+/iu.test(key) || /^sk-ws-$/iu.test(key))
+          return '请粘贴以 sk- 开头的完整千问 API Key，不能只填密钥编号。'
+      }
+      async function run(s, remove) {
+        const info = state.get(s)
+        if (!info || pending.has(s)) return
+        const action = remove ? 'disconnect' : info.id ? 'check' : 'connect'
+        const service = serviceOf(s)
+        if (!remove && (info.legacy || (cooling.get(service) || 0) > Date.now())) return
+        const input = s.querySelector('input')
+        const request = { service, action }
+        if (action === 'connect') {
+          request.key = input.value.trim()
+          input.value = ''
+          if (service === 'qianwen-cn' || service === 'qwen-cn' || service === 'qwen') {
+            const message = qwenHint(request.key)
+            if (message) {
+              report(s, service, { source: 'local', message }, 400)
+              return
+            }
+          }
+          if (!/^[!-~]+$/u.test(request.key)) {
+            report(s, service, { source: 'local', error: 'invalid' }, 400)
+            return
+          }
+        }
+        pending.add(s)
+        render(s)
+        text(s, remove ? '正在断开…' : '正在核对官方返回的数据…')
+        try {
+          const response = await fetch(root, {
+            method: 'POST',
+            cache: 'no-store',
+            credentials: 'omit',
+            redirect: 'error',
+            headers: { 'Content-Type': 'application/json', 'X-Tripkeep-Setup': '1' },
+            signal: AbortSignal.timeout(15500),
+            body: JSON.stringify(request),
+          })
+          const reply = await response.json()
+          if (!response.ok) {
+            report(s, service, reply, response.status)
+            return
+          }
+          info.id = remove ? null : service
+          if (remove) {
+            text(s, '已从本机服务移除此密钥。')
+            return
+          }
+          if (s.id === 'vic') {
+            const at = new Intl.DateTimeFormat('zh-CN', {
+              timeZone: 'Australia/Melbourne',
+              hourCycle: 'h23',
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+            }).format(reply.at)
+            if (!reply.fresh) text(s, '密钥有效，数据时间异常或已过期，暂不作为实时预测。', true)
+            else
+              text(
+                s,
+                '墨尔本时间 ' +
+                  at +
+                  ' · 收到 ' +
+                  reply.count +
+                  ' 条电车班次更新。' +
+                  (reply.count ? '' : '当前没有班次预报。'),
+                !reply.count,
+              )
+          } else
+            text(
+              s,
+              '已识别起点和终点 · 本次用时 ' +
+                reply.ms +
+                ' 毫秒。' +
+                (reply.ms > 2200 ? '本次较慢，日常问答超时后会回到本机。' : ''),
+              reply.ms > 2200,
+            )
+        } catch {
+          text(s, '本机未收到验证结果。请确认 Tripkeep 仍在运行，再刷新本页。', true)
+        } finally {
+          pending.delete(s)
+          render(s)
+        }
+      }
+      for (const s of controls) {
+        s.querySelector('form').addEventListener('submit', (e) => {
+          e.preventDefault()
+          void run(s, false)
+        })
+        s.querySelector('.drop').addEventListener('click', () => void run(s, true))
+      }
+      window.addEventListener('pagehide', () => {
+        for (const s of controls) s.querySelector('input').value = ''
+      })
+      window.addEventListener('pageshow', (e) => {
+        if (e.persisted) location.reload()
+      })
+      void init()
+    </script>
+  </body>
+</html>

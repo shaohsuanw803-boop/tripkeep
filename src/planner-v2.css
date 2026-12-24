@@ -1,0 +1,84 @@
+.planner .plannerVoice {
+  display: inline-flex;
+  flex: 0 0 42px;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.planner .plannerVoice .voiceStatus {
+  right: 0;
+  max-width: min(295px, calc(100vw - 82px));
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.planner .endpoint:has(.voiceStatus) {
+  margin-bottom: 72px;
+}
+
+.planner .placeChoices {
+  padding: 12px 2px 0;
+}
+
+.planner .placeChoices > p,
+.planner .lookupConsent {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.planner .placeChoices .placeCandidate {
+  padding-block: 11px;
+}
+
+.planner .placeCandidate b {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.planner .placeCandidate em {
+  display: inline-block;
+  margin-left: 9px;
+  font-size: 12px;
+  color: var(--brand);
+  font-weight: 550;
+  font-style: normal;
+}
+
+.planner .placeCandidate small {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.planner .placeChoices > .link {
+  min-height: 44px;
+  font-size: 13px;
+}
+
+.planner .lookupConsent {
+  margin: 11px 4px 1px;
+}
+
+.planner form > .transportTabs {
+  margin: 12px 0 0;
+}
+
+.planner .transportTabs > button,
+.choiceList .transportTabs > button {
+  min-height: 44px;
+}
+
+@media (max-width: 760px) {
+  .app.home:not(.expanded) aside:has(.planner.pickDestination form .pairPreview + .transportTabs),
+  .app.home:not(.expanded)
+    aside:has(.planner .inputBlock .endpoint.resolved + .endpoint.resolved):has(.transportTabs) {
+    height: clamp(323px, 43%, 388px);
+  }
+
+  .app.home:not(.expanded) aside:has(.planner form .placeChoices .placeCandidate),
+  .app.home:not(.expanded) aside:has(.planner .plannerVoice .voiceStatus) {
+    height: clamp(358px, 49%, 438px);
+  }
+}

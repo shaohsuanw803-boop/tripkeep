@@ -1,0 +1,284 @@
+{
+  "date": "2026-12-24",
+  "release": "2.4.0",
+  "locale": "en-AU",
+  "speechModel": "qwen-audio-3.1-asr-flash-streaming",
+  "region": "Beijing",
+  "sample": "Six short clips from one synthetic bilingual voice. Two passes with the same audio.",
+  "measurement": "Estimated audible end to the next browser frame after the result appeared. Times in milliseconds.",
+  "speechRuns": [
+    [
+      {
+        "phrase": "去 Melbourne Central 站",
+        "recognised": "去Melbourne Central站。",
+        "result": "Melbourne Central Station",
+        "visiblePlace": "Melbourne CentralMelbourne Central Station",
+        "readyMs": 252,
+        "afterSpeechMs": 1709,
+        "trackReleased": true,
+        "textModelCalls": 0,
+        "usage": {
+          "duration": 3,
+          "input_tokens": 110,
+          "output_tokens": 5
+        }
+      },
+      {
+        "phrase": "我要去 Box Hill",
+        "recognised": "我要去Box Hill。",
+        "result": "Box Hill Station",
+        "visiblePlace": "Box HillBox Hill Station",
+        "readyMs": 143,
+        "afterSpeechMs": 1579,
+        "trackReleased": true,
+        "textModelCalls": 0,
+        "usage": {
+          "duration": 3,
+          "input_tokens": 104,
+          "output_tokens": 5
+        }
+      },
+      {
+        "phrase": "去 Monash 的 Clayton 校区",
+        "recognised": "去Monash的Clayton校区。",
+        "result": "Monash University · Clayton",
+        "visiblePlace": "Monash University · Clayton",
+        "readyMs": 113,
+        "afterSpeechMs": 1458,
+        "trackReleased": true,
+        "textModelCalls": 0,
+        "usage": {
+          "duration": 4,
+          "input_tokens": 114,
+          "output_tokens": 8
+        }
+      },
+      {
+        "phrase": "从 Southern Cross 去墨大",
+        "recognised": "从Southern Cross去墨大。",
+        "result": "Southern Cross Station → University of Melbourne",
+        "visiblePlace": "Southern Cross → University of MelbourneSouthern Cross Station → The University of Melbourne · Parkville",
+        "readyMs": 151,
+        "afterSpeechMs": 1580,
+        "trackReleased": true,
+        "textModelCalls": 0,
+        "usage": {
+          "duration": 4,
+          "input_tokens": 113,
+          "output_tokens": 7
+        }
+      },
+      {
+        "phrase": "从墨大 to Box Hill",
+        "recognised": "从墨大到Box Hill.",
+        "result": "University of Melbourne → Box Hill Station",
+        "visiblePlace": "University of Melbourne → Box HillThe University of Melbourne · Parkville → Box Hill Station",
+        "readyMs": 139,
+        "afterSpeechMs": 1807,
+        "trackReleased": true,
+        "textModelCalls": 0,
+        "usage": {
+          "duration": 4,
+          "input_tokens": 114,
+          "output_tokens": 5
+        }
+      },
+      {
+        "phrase": "我想 walk 去 Melbourne Central",
+        "recognised": "我想walk去Melbourne Central.",
+        "result": "Walk to Melbourne Central Station",
+        "visiblePlace": "Melbourne CentralMelbourne Central Station",
+        "readyMs": 116,
+        "afterSpeechMs": 1399,
+        "trackReleased": true,
+        "textModelCalls": 0,
+        "usage": {
+          "duration": 4,
+          "input_tokens": 115,
+          "output_tokens": 6
+        }
+      }
+    ],
+    [
+      {
+        "phrase": "去 Melbourne Central 站",
+        "recognised": "去Melbourne Central站。",
+        "result": "Melbourne Central Station",
+        "visiblePlace": "Melbourne CentralMelbourne Central Station",
+        "readyMs": 234,
+        "afterSpeechMs": 1741,
+        "trackReleased": true,
+        "textModelCalls": 0,
+        "usage": {
+          "duration": 3,
+          "input_tokens": 110,
+          "output_tokens": 5
+        }
+      },
+      {
+        "phrase": "我要去 Box Hill",
+        "recognised": "我要去Box Hill.",
+        "result": "Box Hill Station",
+        "visiblePlace": "Box HillBox Hill Station",
+        "readyMs": 153,
+        "afterSpeechMs": 1464,
+        "trackReleased": true,
+        "textModelCalls": 0,
+        "usage": {
+          "duration": 3,
+          "input_tokens": 104,
+          "output_tokens": 4
+        }
+      },
+      {
+        "phrase": "去 Monash 的 Clayton 校区",
+        "recognised": "去Monash的Clayton校区。",
+        "result": "Monash University · Clayton",
+        "visiblePlace": "Monash University · Clayton",
+        "readyMs": 161,
+        "afterSpeechMs": 1447,
+        "trackReleased": true,
+        "textModelCalls": 0,
+        "usage": {
+          "duration": 4,
+          "input_tokens": 114,
+          "output_tokens": 8
+        }
+      },
+      {
+        "phrase": "从 Southern Cross 去墨大",
+        "recognised": "从Southern Cross去墨大。",
+        "result": "Southern Cross Station → University of Melbourne",
+        "visiblePlace": "Southern Cross → University of MelbourneSouthern Cross Station → The University of Melbourne · Parkville",
+        "readyMs": 140,
+        "afterSpeechMs": 1576,
+        "trackReleased": true,
+        "textModelCalls": 0,
+        "usage": {
+          "duration": 4,
+          "input_tokens": 113,
+          "output_tokens": 7
+        }
+      },
+      {
+        "phrase": "从墨大 to Box Hill",
+        "recognised": "从墨大到Box Hill.",
+        "result": "University of Melbourne → Box Hill Station",
+        "visiblePlace": "University of Melbourne → Box HillThe University of Melbourne · Parkville → Box Hill Station",
+        "readyMs": 170,
+        "afterSpeechMs": 1869,
+        "trackReleased": true,
+        "textModelCalls": 0,
+        "usage": {
+          "duration": 4,
+          "input_tokens": 114,
+          "output_tokens": 5
+        }
+      },
+      {
+        "phrase": "我想 walk 去 Melbourne Central",
+        "recognised": "我想walk去Melbourne Central.",
+        "result": "Walk to Melbourne Central Station",
+        "visiblePlace": "Melbourne CentralMelbourne Central Station",
+        "readyMs": 123,
+        "afterSpeechMs": 1446,
+        "trackReleased": true,
+        "textModelCalls": 0,
+        "usage": {
+          "duration": 4,
+          "input_tokens": 115,
+          "output_tokens": 6
+        }
+      }
+    ]
+  ],
+  "textCases": [
+    {
+      "phrase": "从 Southern Cross 坐 tram 去墨大",
+      "path": "Qwen3.7-Flash",
+      "elapsedMs": 2078,
+      "masked": "从 P0 坐 tram 去P1",
+      "status": 200,
+      "result": {
+        "k": "pair",
+        "mode": "transit",
+        "start": "Southern Cross Station",
+        "end": "The University of Melbourne"
+      }
+    },
+    {
+      "phrase": "我在 Box Hill，想去 UniMelb Parkville，坐 public transport",
+      "path": "Qwen3.7-Flash",
+      "elapsedMs": 655,
+      "masked": "我在 P0,想去 P1,坐 public transport",
+      "status": 200,
+      "result": {
+        "k": "pair",
+        "mode": "transit",
+        "start": "Box Hill Station",
+        "end": "The University of Melbourne"
+      }
+    },
+    {
+      "phrase": "我想 walk 去 Melbourne Central",
+      "path": "local",
+      "elapsedMs": 2,
+      "result": {
+        "k": "choose",
+        "mode": "walk",
+        "end": [
+          "Melbourne Central Station"
+        ]
+      }
+    },
+    {
+      "phrase": "让我看看怎么开车去 Monash Clayton 上课",
+      "path": "Qwen3.7-Flash",
+      "elapsedMs": 733,
+      "masked": "让我看看怎么开车去 P0 上课",
+      "status": 200,
+      "result": {
+        "k": "choose",
+        "mode": "car",
+        "end": [
+          "Monash University · Clayton"
+        ]
+      }
+    },
+    {
+      "phrase": "怎么从 Melbourne Central 走到墨大",
+      "path": "Qwen3.7-Flash",
+      "elapsedMs": 677,
+      "masked": "怎么从 P0 走到P1",
+      "status": 200,
+      "result": {
+        "k": "pair",
+        "mode": "walk",
+        "start": "Melbourne Central Station",
+        "end": "The University of Melbourne"
+      }
+    },
+    {
+      "phrase": "我在 Southern Cross，坐 train 去 Box Hill 怎么走",
+      "path": "Qwen3.7-Flash",
+      "elapsedMs": 671,
+      "masked": "我在 P0,坐 train 去 P1 怎么走",
+      "status": 200,
+      "result": {
+        "k": "pair",
+        "mode": "transit",
+        "start": "Southern Cross Station",
+        "end": "Box Hill Station"
+      }
+    }
+  ],
+  "otherLocalTextChecks": {
+    "p50": 3,
+    "p95": 5.78,
+    "n": 216
+  },
+  "sources": [
+    "https://platform.qianwenai.com/docs/models/qwen-audio-3-1-asr-flash-streaming",
+    "https://platform.qianwenai.com/docs/models/qwen3-asr-flash-realtime"
+  ]
+}

@@ -1,0 +1,18 @@
+Tripkeep Mandarin speech assets
+
+The model is vosk-model-small-cn-0.22 from Alpha Cephei / Vosk.
+Source https://alphacephei.com/vosk/models/vosk-model-small-cn-0.22.zip
+Catalog https://alphacephei.com/vosk/models
+License Apache License 2.0, included in LICENSE.txt beside this notice.
+
+The downloaded ZIP was repackaged by Tripkeep contributors on 2026-12-22
+as a gzip-compressed TAR for vosk-browser. The archive root is model/.
+File contents and model weights are unchanged. The model's README is inside.
+Original ZIP SHA-256
+3af8b0e7e0f835ae9d414ce5df580237a3cfb08d586c9fbbb0f7ff29ad5b14ba
+Shipped archive SHA-256
+e460c8c93451c6fd37826893593db7041e86ba42839ad195f3ce67be452fd288
+
+The browser adapter uses vosk-browser 0.0.8 by Ciaran O'Reilly, Apache 2.0.
+https://github.com/ccoreilly/vosk-browser
+mic.js is Tripkeep's AudioWorklet bridge, covered by the repository MIT license.

@@ -1,0 +1,796 @@
+/* One task per surface. The default view fits the chosen service, including both stops. */
+.mapTools button {
+  width: 44px;
+  height: 44px;
+}
+.navHistory {
+  color: var(--brand);
+  font-weight: 750;
+  gap: 6px;
+}
+.quickHead > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.planHead .link,
+.locatorRow .link,
+.planner .clearPoint,
+.recentTop .link,
+.manageBar button,
+.refreshBtn,
+.sheetBody .link,
+.paceLink {
+  min-height: 44px;
+}
+.planner .inputBlock:not(:has(.swap)) {
+  padding-right: 12px;
+}
+.planner .swap {
+  width: 42px;
+  height: 44px;
+}
+.planner .disclosure {
+  color: var(--muted);
+  font-size: 12px;
+}
+.planner .disclosure a {
+  font-weight: 600;
+}
+.defaultOrder label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 53px;
+  font-size: 14px;
+}
+.defaultOrder select {
+  cursor: pointer;
+  color: var(--brand);
+  background: var(--panel);
+  border: 1px solid var(--sprout);
+  font-weight: 650;
+  padding: 0 9px;
+  min-height: 44px;
+  min-width: 111px;
+  border-radius: 10px;
+}
+.defaultOrder p {
+  margin-top: 4px;
+}
+
+/* Address line also goes back to the original search without issuing a new one. */
+.searchWrap {
+  padding: 19px 24px 0;
+  border-bottom: 0;
+}
+.tripAddress {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 46px;
+  padding: 7px 11px;
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--brand);
+  font-size: 14px;
+  font-weight: 680;
+  text-align: left;
+  line-height: 1.35;
+}
+.tripAddress span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tripAddress span:first-of-type {
+  max-width: 42%;
+}
+.tripAddress > svg {
+  color: var(--muted);
+}
+.tripAddress .returnResults,
+.tripAddress svg:last-child {
+  color: var(--brand);
+}
+.tripAddress svg:last-child {
+  margin-left: auto;
+}
+.tripAddress:hover {
+  border-color: var(--rim);
+  background: var(--sprout);
+}
+.scroll {
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+}
+.headline {
+  align-items: center;
+  gap: 5px;
+}
+.headline h1,
+.headline h1:has(small) {
+  font-size: 32px;
+  line-height: 1.2;
+  gap: 9px;
+  font-weight: 810;
+}
+.headline h1 small {
+  font-size: 14px;
+  font-weight: 680;
+  letter-spacing: 0;
+  color: var(--body);
+}
+.headline .totals {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 5px 0 0;
+  flex-wrap: wrap;
+}
+.headline .totals b {
+  color: var(--body);
+}
+.totals svg {
+  width: 14px;
+}
+.bellButton {
+  color: var(--muted);
+  border: 0;
+  font-size: 13px;
+  padding: 0 8px;
+  border-radius: 10px;
+  min-width: 44px;
+}
+.revised {
+  margin: 6px 0 0;
+}
+.revised span {
+  font-size: 12px;
+}
+.rideSummary {
+  margin: 15px 0 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.rideGroup {
+  --ride: var(--brand);
+}
+.routeBand {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+.routeBand .serviceSummary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: color-mix(in srgb, var(--ride), var(--ink) 22%);
+  font-weight: 790;
+  font-size: 15px;
+}
+.platformName {
+  color: var(--body);
+  font-weight: 680;
+}
+.rideGroup .stopCue {
+  position: relative;
+  display: grid;
+  width: 100%;
+  grid-template-columns: 55px 18px auto minmax(0, 1fr);
+  align-items: stretch;
+  justify-content: start;
+  gap: 0 8px;
+  font-size: 14px;
+  color: var(--ink);
+  min-height: 46px;
+  line-height: 1.4;
+  border-radius: 8px;
+  text-align: left;
+}
+.stopCue .stopClock,
+.stopCue .stopAction,
+.stopCue b {
+  align-self: center;
+  padding: 6px 0;
+}
+.stopCue .stopClock {
+  display: flex;
+  flex-direction: column;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.stopClock s {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.stopClock s + strong {
+  color: #a14b0d;
+}
+.stopCue .stopAction {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.stopCue b {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.rideGroup .stopCue:hover {
+  background: var(--panel);
+  color: var(--brand);
+}
+.stopPath {
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.stopPath::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  bottom: 0;
+  left: calc(50% - 1.5px);
+  width: 3px;
+  background: var(--ride);
+}
+.stopCue:last-child .stopPath::before {
+  top: 0;
+  bottom: 50%;
+}
+.stopPath i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: white;
+  border: 3px solid var(--ride);
+  z-index: 1;
+}
+.transferNote {
+  padding: 8px 0 10px 0;
+  color: var(--muted);
+  border-top: 1px dashed var(--line);
+  margin-top: 5px;
+  font-size: 12px;
+}
+.risk {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+}
+.risk + .rideSummary {
+  padding-top: 0;
+  border: 0;
+}
+.risk > div {
+  flex: 1;
+}
+.risk.ok {
+  background: #eef9f5;
+  border-color: #d9f1e8;
+  color: #056047;
+}
+.risk .resolveTrip {
+  font-size: 13px;
+  min-height: 44px;
+  font-weight: 750;
+  color: var(--brand);
+}
+.boardingTimes summary {
+  min-height: 26px;
+  cursor: pointer;
+}
+.walkingBasis {
+  margin: 8px 0;
+}
+.saveStatus {
+  font-size: 12px;
+  min-height: 44px;
+  margin: 4px 0 0;
+  column-gap: 6px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.fullSteps {
+  border-top: 1px solid var(--line);
+}
+.fullSteps summary,
+.otherDepartures summary {
+  min-height: 48px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--body);
+  list-style: none;
+}
+.fullSteps summary::-webkit-details-marker {
+  display: none;
+}
+.fullSteps[open] summary svg {
+  transform: rotate(180deg);
+}
+.fullSteps .journeyTimeline {
+  margin-top: 8px;
+}
+.showStops,
+.stopName,
+.stopList button {
+  min-height: 44px;
+}
+.otherDepartures summary {
+  justify-content: flex-start;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.otherDepartures summary::after {
+  content: '⌄';
+}
+.otherDepartures[open] summary::after {
+  transform: rotate(180deg);
+}
+.routeRow .rowTime {
+  justify-content: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 20px;
+}
+.rowTime small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.rowTime .rowTag {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--brand);
+  font-weight: 700;
+}
+.routeRow .routes {
+  font-size: 13px;
+  margin: 7px 0;
+}
+.routeRow .meta {
+  font-size: 12px;
+  flex-wrap: wrap;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.choiceList .directRetry {
+  min-height: 44px;
+  margin-top: 4px;
+}
+.choiceList .routeRow.recommended {
+  border-color: var(--rim);
+  background: var(--panel);
+}
+.choiceList .routeRow:hover {
+  border-color: var(--brand-active);
+  background: var(--tint);
+}
+.choiceList .routeRow:focus-visible {
+  outline-offset: 1px;
+}
+
+/* Recent trips have one tap target per row unless the rider deliberately chooses Manage. */
+.recentTop {
+  color: var(--muted);
+  font-size: 12px;
+}
+.recentTop .link {
+  font-size: 14px;
+  justify-content: flex-end;
+}
+.recentTop + .historySummary {
+  margin-bottom: 8px;
+}
+.recentRow {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  margin: 0;
+  min-width: 0;
+}
+.recentRow:last-child {
+  border-bottom-color: transparent;
+}
+.recentRow.isCurrent,
+.recentRow.checked {
+  background: var(--tint);
+  border: 0;
+  border-radius: 12px;
+}
+.recentTrip {
+  width: 100%;
+  flex: 1;
+  min-width: 0;
+  min-height: 77px;
+  text-align: left;
+  gap: 11px;
+  padding: 13px 10px;
+  justify-content: flex-start;
+  border-radius: 11px;
+  line-height: 1.45;
+}
+.recentTrip:hover,
+.pinTrip:hover {
+  background: var(--tint);
+}
+.recentTrip .tripVehicle,
+.tickbox {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.tripVehicle.tram {
+  color: #00674e;
+  background: #dcf4eb;
+}
+.tripVehicle.train {
+  color: var(--brand);
+  background: var(--sprout);
+}
+.tripVehicle.bus {
+  color: #9f4309;
+  background: #fff0df;
+}
+.tripCopy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tripName {
+  display: block;
+  line-height: 1.45;
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--ink);
+}
+.recentArrow {
+  color: var(--muted);
+}
+.tripMeta,
+.tripChange {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.tripMeta svg {
+  vertical-align: -2px;
+  color: var(--brand);
+  margin-left: 5px;
+}
+.tripChange {
+  color: #9e4714;
+  font-weight: 600;
+}
+.tripCurrent {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--brand);
+}
+.pinTrip {
+  flex: none;
+  width: 57px;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 650;
+  gap: 4px;
+  flex-direction: column;
+  border-radius: 10px;
+}
+.pinTrip[aria-pressed='true'] {
+  color: var(--brand);
+}
+.tickbox {
+  width: 21px;
+  height: 21px;
+  border: 1px solid var(--rim);
+  border-radius: 6px;
+}
+.checked .tickbox {
+  background: var(--brand);
+  color: #fff;
+  border: 1px solid var(--brand);
+}
+@media (min-width: 761px) {
+  .sheetInner:has(.recentTop) {
+    min-width: min(500px, 80vw);
+  }
+  .fullSteps summary {
+    min-height: 54px;
+  }
+  .headline h1 {
+    font-size: 34px;
+  }
+  .tripAddress {
+    font-size: 14px;
+  }
+  .tripAddress .returnResults {
+    margin-left: -3px;
+  }
+}
+@media (max-width: 760px) {
+  .app.home:not(.expanded) aside {
+    height: clamp(348px, 55%, 455px);
+  }
+  .app.home:not(.expanded):has(.choiceList) aside {
+    height: 68%;
+  }
+  .app.home:not(.expanded):has(.planner .inputBlock .endpoint.resolved + .endpoint.resolved) aside {
+    height: clamp(270px, 39%, 338px);
+  }
+  .app:not(.home):not(.expanded) aside {
+    height: clamp(385px, 58%, 525px);
+  }
+  .app .searchWrap {
+    padding: 0 16px 9px;
+  }
+  .tripAddress {
+    min-height: 44px;
+    gap: 6px;
+    padding: 6px 9px;
+    font-size: 12.5px;
+    border-radius: 10px;
+  }
+  .tripAddress .returnResults {
+    margin-left: -3px;
+  }
+  .headline h1,
+  .headline h1:has(small) {
+    font-size: 29px;
+  }
+  .headline .totals {
+    font-size: 12px;
+    margin-top: 3px;
+  }
+  .rideSummary {
+    margin: 11px 0 7px;
+    padding-top: 10px;
+  }
+  .rideGroup .stopCue {
+    min-height: 44px;
+    grid-template-columns: 47px 14px auto minmax(0, 1fr);
+    gap: 0 7px;
+    font-size: 13px;
+  }
+  .routeBand .serviceSummary {
+    font-size: 14px;
+  }
+  .routeBand {
+    margin-bottom: 0;
+  }
+  .risk {
+    margin-top: 8px;
+    padding: 9px 11px;
+  }
+  .saveStatus {
+    font-size: 11.5px;
+  }
+  .mapTools button,
+  .home:not(.expanded) .mapTools button {
+    width: 44px;
+    height: 44px;
+  }
+  .planHead .link {
+    min-height: 36px;
+  }
+  .quickHead {
+    padding-top: 4px;
+  }
+  .navHistory {
+    min-height: 44px;
+  }
+  .recentTrip {
+    gap: 9px;
+    padding: 12px 8px;
+  }
+}
+@media (max-width: 760px) and (max-height: 710px) {
+  .app:not(.home):not(.expanded) aside {
+    height: 67%;
+  }
+  .app.home:not(.expanded) aside {
+    height: 63%;
+  }
+  .app.home:not(.expanded):has(.planner .inputBlock .endpoint.resolved + .endpoint.resolved) aside {
+    height: 54%;
+  }
+  .app .searchWrap {
+    padding: 0 12px 6px;
+  }
+  .tripAddress {
+    font-size: 12px;
+    min-height: 40px;
+  }
+  .headline h1,
+  .headline h1:has(small) {
+    font-size: 26px;
+    gap: 7px;
+  }
+  .headline h1 small {
+    font-size: 13px;
+  }
+  .rideSummary {
+    margin: 8px 0 4px;
+    padding-top: 7px;
+  }
+  .risk {
+    margin-top: 5px;
+    padding: 6px 9px;
+  }
+  .saveStatus {
+    font-size: 11px;
+  }
+}
+@media (max-width: 360px) {
+  .app .tripAddress {
+    font-size: 12px;
+  }
+  .headline .totals {
+    font-size: 11.5px;
+  }
+  .bellButton {
+    font-size: 12px;
+    padding: 0 3px;
+  }
+  .rideGroup .stopCue {
+    grid-template-columns: 43px 13px auto minmax(0, 1fr);
+    gap: 0 5px;
+  }
+  .recentTrip {
+    gap: 6px;
+    padding: 12px 5px;
+  }
+  .recentTrip .tripVehicle {
+    display: none;
+  }
+  .recentRow .pinTrip {
+    width: 47px;
+  }
+  .saveStatus {
+    column-gap: 4px;
+  }
+  .navHistory {
+    gap: 3px;
+  }
+}
+@media (max-width: 760px) and (max-height: 490px) {
+  .app.home:not(.expanded) aside,
+  .app.home:not(.expanded):has(.planner .inputBlock .endpoint.resolved + .endpoint.resolved) aside,
+  .app.home:not(.expanded):has(.choiceList) aside,
+  .app:not(.home):not(.expanded) aside {
+    height: 79%;
+  }
+}
+.rideGroup.disrupted {
+  --ride: var(--faint) !important;
+}
+.rideGroup.disrupted .routeBand,
+.rideGroup.disrupted .serviceSummary,
+.rideGroup.disrupted .stopCue,
+.rideGroup.disrupted .stopClock {
+  color: var(--muted);
+}
+.rideGroup .serviceIssue {
+  font-size: 12px;
+  font-weight: 750;
+  color: #9f321d;
+}
+.stopClock del {
+  font-weight: 650;
+  text-decoration-thickness: 1.5px;
+}
+
+@media (max-width: 760px) {
+  .app.expanded:not(.home) aside:has(.backToSteps) {
+    min-height: 0;
+    padding-bottom: max(7px, env(safe-area-inset-bottom));
+  }
+  .app.expanded:not(.home) .handle {
+    min-height: 48px;
+  }
+}
+@media (max-width: 760px) and (min-height: 711px) {
+  .app:not(.expanded) aside:has(.rideGroup + .rideGroup) {
+    height: clamp(470px, 68%, 575px);
+  }
+  .app:not(.expanded) aside:has(.rideGroup + .rideGroup) .transferNote {
+    padding: 6px 0;
+  }
+}
+@media (max-width: 760px) and (min-height: 501px) and (max-height: 710px) {
+  .app:not(.expanded) aside:has(.rideGroup + .rideGroup) {
+    height: 72%;
+  }
+  .app:not(.expanded) aside:has(.rideGroup + .rideGroup) .transferNote {
+    padding: 4px 0;
+  }
+}
+
+@media (max-width: 360px) {
+  .tripName {
+    font-size: 13px;
+  }
+}
+.timingTitle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px 9px;
+  flex-wrap: wrap;
+  line-height: 1.5;
+}
+.timingTitle span {
+  font-weight: 680;
+  font-size: 12px;
+}
+.risk.tight .timingTitle strong {
+  font-size: 14px;
+}
+.risk.ok {
+  align-items: center;
+  color: var(--muted);
+  background: var(--tint);
+  border: 0;
+  padding: 0 12px;
+  min-height: 44px;
+}
+.risk.ok .boardingTimes summary {
+  font-size: 13px;
+  min-height: 44px;
+  justify-content: space-between;
+}
+.risk.ok:has(.timingTitle),
+.risk.ok:has(small) {
+  padding-block: 7px;
+}
+.risk.ok:has(small) .boardingTimes summary,
+.risk.ok:has(.timingTitle) .boardingTimes summary {
+  min-height: 24px;
+}
+.risk.ok .boardingTimes p {
+  padding-bottom: 10px;
+}
+.risk .boardingTimes summary {
+  flex-wrap: wrap;
+  gap: 2px 5px;
+}
+.risk .boardingTimes summary svg {
+  margin-left: auto;
+  flex: none;
+}
+@media (max-width: 360px) {
+  .risk.ok .boardingTimes summary,
+  .risk.tight .boardingTimes summary {
+    font-size: 12px;
+  }
+  .risk.tight .boardingTimes summary {
+    column-gap: 2px;
+  }
+}

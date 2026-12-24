@@ -1,0 +1,68 @@
+{
+  "name": "tripkeep",
+  "version": "2.5.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4188 --strictPort",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "eval:hybrid": "node --experimental-strip-types tests/evaluate-hybrid.mjs",
+    "eval:agent": "node --experimental-strip-types tests/evaluate-agent.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "test:voice": "node tests/local-voice.browser.mjs --tts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/nunito-sans": "5.3.1",
+    "@mapbox/polyline": "^1.2.1",
+    "@math.gl/web-mercator": "4.1.1",
+    "@turf/bbox": "7.5.1",
+    "@turf/distance": "7.5.1",
+    "@turf/length": "7.5.1",
+    "damerau-levenshtein": "1.0.8",
+    "goap-solver": "0.4.0",
+    "gtfs-realtime-bindings": "2.2.0",
+    "idb": "^8.0.4",
+    "lucide-react": "^1.94.0",
+    "maplibre-gl": "^5.24.2",
+    "number-to-words": "1.2.5",
+    "nzh": "1.0.14",
+    "pinyin-pro": "3.29.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "valibot": "1.6.0",
+    "vosk-browser": "0.0.8",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "@playwright/cli": "^0.1.27",
+    "@types/damerau-levenshtein": "1.0.2",
+    "@types/mapbox__polyline": "^1.0.5",
+    "@types/node": "^24.19.5",
+    "@types/number-to-words": "1.2.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "8.18.2",
+    "@vitejs/plugin-react": "^5.2.0",
+    "fake-indexeddb": "^6.2.9",
+    "playwright": "^1.67.0-alpha-2026-12-17",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "vite-plugin-pwa": "^2.0.0"
+  },
+  "overrides": {
+    "vosk-browser": {
+      "uuid": "11.1.1"
+    },
+    "workbox-build": {
+      "glob": "14.0.9"
+    }
+  }
+}

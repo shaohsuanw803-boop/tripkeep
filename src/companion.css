@@ -1,0 +1,527 @@
+/* The cat uses rounder type. The map and itinerary keep their own styles. */
+@font-face {
+  font-family: 'Nunito Trip';
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url('@fontsource-variable/nunito-sans/files/nunito-sans-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Tripkeep Sans SC';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/tripkeep-sc.woff2') format('woff2');
+  unicode-range: U+3000-303F, U+3400-9FFF, U+FF01-FFEF;
+}
+.app .miniIsland {
+  --sea: #08645d;
+  --petrol: #143b3a;
+  --tide: #416663;
+  --wash: #e2f7f1;
+  --cat-font: 'Nunito Trip', 'Tripkeep Sans SC', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+  font-family: var(--cat-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--petrol);
+}
+.app .miniIsland :is(input, button, summary, time) {
+  font-family: inherit;
+}
+.app .miniIsland .islandBar input {
+  font-weight: 520;
+  letter-spacing: 0.005em;
+}
+.app .miniIsland .islandBar {
+  background: #101a18;
+  box-shadow:
+    0 6px 18px #0c34272a,
+    0 1px 3px #132f2626;
+}
+.app .miniIsland .islandBar:focus-within {
+  box-shadow:
+    0 0 0 2px #b4ecbdcc,
+    0 6px 20px #0d332633;
+}
+.app .miniIsland .islandBar .voiceAction:not(.capturing) {
+  background: #c3f396;
+}
+.app .miniIsland .islandAnswer,
+.app .miniIsland .guideNotice,
+.app .miniIsland .questionNote {
+  background: linear-gradient(126deg, #f0fcf6 -15%, #e3f7f3 63%, #dcf4f0);
+  box-shadow:
+    0 9px 25px #0e42331a,
+    0 2px 5px #102b2310,
+    inset 0 0 0 1px #ffffffc9;
+  border: 1px solid #c5e7dd;
+  border-radius: 24px;
+  margin-top: 11px;
+  color: var(--petrol);
+  scrollbar-color: #98c9bd transparent;
+  text-wrap: pretty;
+}
+.app .miniIsland .islandBody {
+  --tail-left: 55px;
+}
+.app .miniIsland .islandBar:has(+ .islandAnswer)::after {
+  content: '';
+  position: absolute;
+  left: var(--tail-left);
+  top: calc(100% + 6px);
+  width: 14px;
+  height: 14px;
+  transform: rotate(45deg);
+  border-top: 1px solid #c5e7dd;
+  border-left: 1px solid #c5e7dd;
+  border-top-left-radius: 4px;
+  background: #eaf9f5;
+  z-index: 1;
+  pointer-events: none;
+}
+.app .miniIsland .islandAnswer :is(h3, strong) {
+  color: var(--petrol);
+  font-weight: 750;
+}
+.app .miniIsland .islandAnswer .agentCTA,
+.app .miniIsland .islandAnswer .askPrompts button {
+  color: var(--sea);
+  background: #ffffffb3;
+  border: 1px solid #c2e1d8;
+  border-radius: 100px;
+  font-weight: 650;
+}
+.app .miniIsland .islandAnswer .agentCTA:hover,
+.app .miniIsland .islandAnswer .askPrompts button:hover {
+  background: #fff;
+}
+.app .miniIsland .islandAnswer .agentCTA:disabled {
+  opacity: 0.65;
+}
+.app .miniIsland .islandAnswer .askBrief {
+  font-weight: 580;
+  color: var(--tide);
+}
+.app .miniIsland .islandAnswer .answerCard[data-basis='live'] {
+  --accent: var(--sea);
+}
+/* Only the suggested ride and its speech-bubble tail use apple green. */
+.app .miniIsland .islandBody:has(.waitAnswer.hasRide) {
+  --ride-header: #eaf9d8;
+  --ride-edge: #b9cd993d;
+}
+.app .miniIsland .islandBar:has(+ .waitAnswer.hasRide)::after {
+  background: var(--ride-header);
+  border-color: var(--ride-edge);
+}
+.app .miniIsland .waitAnswer.hasRide {
+  --sea: #2f5c16;
+  --petrol: #182412;
+  --tide: #475c37;
+  --ride-sheet: #fcfff8;
+  --ride-line: #447827;
+  --ride-inset: 16px;
+  --ride-toggle: 78px;
+  color: var(--petrol);
+  background: var(--ride-sheet);
+  border-color: var(--ride-edge);
+  border-radius: 25px;
+  box-shadow:
+    0 9px 23px #1c24171b,
+    0 2px 6px #20261e12;
+  scrollbar-color: #a4c987 transparent;
+  padding: 0 var(--ride-inset) 13px;
+  font-size: 14px;
+  line-height: 1.42;
+  text-wrap: wrap;
+  text-align: left;
+}
+.rideStrip {
+  position: relative;
+  min-width: 0;
+}
+.app .miniIsland .rideHeadline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 11px;
+  margin: 0;
+  padding-right: var(--ride-toggle);
+  min-height: 31px;
+  line-height: 1.32;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+/* Allow the first line to grow for long route names and overnight services. */
+.app .miniIsland .rideStrip:not(.nextRide) .rideHeadline {
+  background: var(--ride-header);
+  margin-inline: calc(-1 * var(--ride-inset));
+  padding: 12px calc(var(--ride-inset) + var(--ride-toggle)) 12px var(--ride-inset);
+}
+.rideBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 31px;
+  padding: 3px 10px;
+  color: #efffe4;
+  background: #1b3016;
+  border-radius: 100px;
+  max-width: 100%;
+  font-weight: 840;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.rideBadge svg,
+.rideWalk svg,
+.boardAction svg,
+.rideDetails svg {
+  flex: none;
+}
+.rideBadge svg {
+  width: 17px;
+  height: 17px;
+}
+.rideBadge span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rideDeparture {
+  color: var(--tide);
+  font-size: 12.5px;
+  font-weight: 550;
+  white-space: normal;
+}
+.rideDeparture time {
+  color: var(--petrol);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.35px;
+}
+.rideDetails summary {
+  position: absolute;
+  right: -4px;
+  top: -6px;
+  min-height: 44px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 650;
+  color: #254518;
+  padding: 0 5px;
+  border-radius: 13px;
+}
+.rideStrip:not(.nextRide) .rideDetails summary {
+  top: 6px;
+}
+.rideDetails summary::-webkit-details-marker {
+  display: none;
+}
+.rideDetails summary:hover {
+  color: var(--petrol);
+}
+.rideDetails summary:focus-visible,
+.boardAction:focus-visible {
+  outline: 3px solid var(--ride-line);
+  outline-offset: 2px;
+}
+.rideDetails summary svg {
+  transition: transform 0.16s ease;
+}
+.rideDetails[open] summary svg {
+  transform: rotate(180deg);
+}
+.waitPath {
+  display: grid;
+  gap: 8px;
+  position: relative;
+  margin: 10px 0 0 2px;
+  isolation: isolate;
+}
+.ridePoint {
+  display: grid;
+  grid-template-columns: 29px minmax(0, 1fr) auto;
+  padding-left: 18px;
+  position: relative;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+  min-height: 20px;
+}
+.ridePoint.from::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  bottom: calc(-50% - 8px);
+  width: 2px;
+  border-radius: 8px;
+  background: #95be73;
+  z-index: -1;
+}
+.ridePoint::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--ride-line);
+  border-radius: 50%;
+  background: var(--ride-sheet);
+  box-sizing: border-box;
+}
+.ridePoint.to::before {
+  background: var(--ride-line);
+}
+.rideTitle {
+  font-size: 14.5px;
+  font-weight: 745;
+  letter-spacing: -0.2px;
+}
+.rideAction,
+.ridePoint .sign {
+  font-size: 12px;
+  color: var(--tide);
+  font-weight: 570;
+  line-height: 1.45;
+}
+.ridePoint .sign {
+  margin-left: 1px;
+  max-width: 7em;
+  color: #335424;
+}
+.ridePoint .sign:empty {
+  display: none;
+}
+.rideStrip .signDirection {
+  color: var(--tide);
+  font-weight: 530;
+  font-size: 12px;
+  margin: 8px 0 0 2px;
+  overflow-wrap: anywhere;
+}
+.signDirection b {
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--petrol);
+  margin-left: 5px;
+}
+.signDirection + .waitPath {
+  margin-top: 8px;
+}
+.viaBlock {
+  margin: 10px 0 0;
+  padding: 10px 13px;
+  background: #edf8e2;
+  border-radius: 14px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.viaHead {
+  font-weight: 680;
+  color: var(--sea);
+}
+.viaBlock ol {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.viaBlock li {
+  padding: 2px 0;
+  font-weight: 590;
+  overflow-wrap: anywhere;
+}
+.rideFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid #d8eac9;
+}
+.rideEnd {
+  display: grid;
+  gap: 1px;
+  text-align: left;
+}
+.rideETA {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+  font-size: 12.5px;
+  line-height: 1.2;
+  color: #415931;
+  font-weight: 620;
+}
+.rideETA time {
+  color: #244816;
+  font-size: 21.5px;
+  font-weight: 850;
+  letter-spacing: -0.7px;
+}
+.rideWalk {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--tide);
+  font-weight: 520;
+  line-height: 1.5;
+}
+.rideAlert {
+  color: #844315;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.5;
+  text-align: right;
+  margin-left: auto;
+}
+.rideAlert span {
+  display: block;
+  font-weight: 530;
+}
+.rideFoot:has(.rideEnd:empty):not(:has(button, .rideAlert)) {
+  display: none;
+}
+.boardAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 7px 16px;
+  max-width: 100%;
+  font-weight: 730;
+  font-size: 14px;
+  line-height: 1.4;
+  border: 1px solid #9bd3684d;
+  border-radius: 50px;
+  color: #172b0c;
+  background: #cff3aa;
+}
+.boardAction svg {
+  stroke-width: 2.3;
+}
+.boardAction:hover:enabled {
+  background: #c1ef94;
+}
+.boardAction:active:enabled {
+  background: #b6e68a;
+}
+.boardAction:disabled {
+  opacity: 0.72;
+}
+.changeSteps {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #bbd6a8;
+}
+.transferWalk {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.5;
+  font-size: 12px;
+  font-weight: 620;
+  color: var(--tide);
+  margin: 0 0 9px;
+  flex-wrap: wrap;
+}
+.transferWalk span::after {
+  content: ' · ';
+}
+.ridePlanned {
+  font-size: 14px;
+  font-weight: 730;
+  color: var(--petrol);
+}
+@media (max-width: 365px) {
+  .app .miniIsland .waitAnswer.hasRide {
+    --ride-inset: 12px;
+    --ride-toggle: 71px;
+    padding-bottom: 10px;
+  }
+  .app .miniIsland .rideHeadline {
+    gap: 5px 7px;
+  }
+  .rideDeparture {
+    font-size: 12px;
+  }
+  .rideDeparture time {
+    font-size: 15px;
+  }
+  .ridePoint {
+    padding-left: 16px;
+    grid-template-columns: 2em minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+  .rideTitle {
+    font-size: 13px;
+  }
+  .rideBadge {
+    font-size: 13px;
+  }
+  .rideAction,
+  .ridePoint .sign {
+    font-size: 11.5px;
+  }
+  .rideETA time {
+    font-size: 18px;
+  }
+  .boardAction {
+    padding-inline: 13px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .waitPath {
+    gap: 7px;
+    margin-top: 8px;
+  }
+  .rideFoot {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+}
+@media (max-height: 650px) {
+  .app .miniIsland .waitAnswer.hasRide {
+    margin-top: 10px;
+    max-height: min(46dvh, 254px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rideDetails summary svg {
+    transition: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .app:not(.expanded):not(.home):has(.miniIsland.onTrip .waitAnswer.hasRide) aside {
+    max-height: max(125px, calc(100% - var(--ask-height, 284px) - 20px - env(safe-area-inset-top)));
+  }
+  .app.demoMode:has(.miniIsland.onTrip .waitAnswer) .mapActions .demoEntry {
+    visibility: visible;
+    position: fixed;
+    top: calc(7px + env(safe-area-inset-top));
+    left: 14px;
+    padding: 2px 8px;
+    min-height: 21px;
+    height: auto;
+    font-size: 11px;
+    line-height: 17px;
+    box-shadow: 0 2px 6px #143d3015;
+  }
+}
+@media (max-width: 495px) {
+  .app:has(.miniIsland.onTrip .waitAnswer.hasRide)
+    :is(.mapTools, .map .endTag, .map .startTag, .map .routeTag, .map .transferLabel) {
+    visibility: hidden;
+  }
+}
