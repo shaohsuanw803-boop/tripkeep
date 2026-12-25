@@ -5,7 +5,13 @@ import { landmarks } from './places.ts'
 import { samePoint } from './shortcuts.ts'
 import type { Point } from './types.ts'
 
-export type PlaceCandidate = { point: Point; label: string; reason: string; favoriteId?: string }
+export type PlaceCandidate = {
+  point: Point
+  label: string
+  reason: string
+  favoriteId?: string
+  street?: string
+}
 
 const key = (s: string) =>
   /\p{N}/u.test(s)
@@ -60,6 +66,8 @@ const sites = [
     '弗林德斯街站',
     '弗林德斯火车站',
     'Flinders St Station',
+    'Flinders Station',
+    'Flinders Stn',
     'Flinders Street 站',
     'Flinders St 火车站',
   ]),
@@ -147,7 +155,20 @@ function compareName(raw: string) {
   return (variant: string) => {
     const name = key(variant)
     if (name === query) return 4
-    if (!canGuess || Math.abs(query.length - name.length) > 1 || /\p{N}/u.test(name)) return 0
+    if (!canGuess || /\p{N}/u.test(name)) return 0
+    // Users often omit spaces or hold one letter a little too long. Preserve
+    // numbers, short aliases and real double letters. Suggestions need a tap.
+    if (query.length >= 8 && name.length >= 8 && /^[a-z]+$/.test(query) && /^[a-z]+$/.test(name)) {
+      const compact = query.replace(/([a-z])\1{2,}/gu, '$1$1')
+      if (
+        compact === name ||
+        (Math.abs(compact.length - name.length) <= 1 &&
+          (!/\s/.test(raw) || compact !== query) &&
+          editDistance(compact, name).steps === 1)
+      )
+        return 2
+    }
+    if (Math.abs(query.length - name.length) > 1) return 0
     if (/[a-z]{5}/u.test(query) && spelling(raw.toLowerCase(), variant.toLowerCase())) return 2
     if (!spoken.length || name.length !== query.length || !han.test(name)) return 0
     // Do not allow changing a Latin qualifier when comparing Chinese syllables.
@@ -159,6 +180,41 @@ function compareName(raw: string) {
     return spoken.length >= 3 && differences === 1 && spoken.every((v, i) => near(v) === near(target[i]))
       ? 1
       : 0
+  }
+}
+
+// Matching a street alone never confirms a station or marks an address as
+// resolved. Keep both choices. A number, intersection or extra word matters.
+export function stationOnStreet(raw: string): PlaceCandidate | undefined {
+  const clean = raw.trim().normalize('NFKC').toLowerCase()
+  if (!/^[a-z ]{8,48}\.?$/u.test(clean)) return
+  const namedStation = /(?: station| stn)\.?$/u.test(clean)
+  const phrase = clean
+    .replace(/\.$/u, '')
+    .replace(/ (?:train station|railway station|station|stn)$/u, '')
+  const compact = (name: string) =>
+    name
+      .toLowerCase()
+      .replace(/\s+/gu, '')
+      .replace(/([a-z])\1{2,}/gu, '$1$1')
+  for (const { point } of sites) {
+    if (!/ Street Station$/u.test(point.name)) continue
+    const street = point.name.slice(0, -' Station'.length)
+    for (const form of [street, street.replace(/ Street$/u, ' St')]) {
+      const key = compact(form),
+        query = compact(phrase)
+      if (
+        query !== key &&
+        (Math.abs(query.length - key.length) > 1 || editDistance(query, key).steps > 1)
+      )
+        continue
+      return {
+        point,
+        label: point.name,
+        reason: phrase === form.toLowerCase() ? '本地地名' : '拼写相近',
+        street: namedStation ? undefined : street,
+      }
+    }
   }
 }
 

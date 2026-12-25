@@ -49,7 +49,7 @@ export default defineConfig({
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/api\/tripkeep\//],
         globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2,bin}'],
-        // The speech runtime and Mandarin model are loaded on the first explicit voice gesture.
+        // Only load speech code and the selected English or Mandarin model on a voice tap.
         globIgnores: [
           '**/node_modules/**/*',
           '**/melbourne-details-*.bin',

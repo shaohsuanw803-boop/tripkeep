@@ -96,6 +96,7 @@ export function useSuggestions(
   favorites: Favorite[],
   recent: Point[],
   origin: SearchOrigin,
+  addingNumber = false,
 ) {
   const [result, setResult] = useState<Request>()
   const [active, setActive] = useState(-1)
@@ -103,9 +104,13 @@ export function useSuggestions(
   const query = term.trim()
   const { lat, lon } = origin.point
   useEffect(() => {
-    setActive(-1)
     setHidden(false)
     setResult(undefined)
+  }, [enabled, query])
+  useEffect(() => {
+    // Opening the sheet shifts the map centre. Keep this query's options
+    // visible while distances refresh and respect an earlier Escape.
+    setActive(-1)
     if (!enabled || query.length < 2 || query.length > 96) return
     let stop: (() => void) | undefined
     const timer = window.setTimeout(() => {
@@ -126,6 +131,8 @@ export function useSuggestions(
     const grouped = venues.some((m) => m.group)
     const limit = grouped ? 10 : venues.some((m) => m.exact) ? 6 : 4
     const add = (item: Hint) => {
+      // An explicit street-address choice has just ruled out the station.
+      if (addingNumber && normalize(item.point.name) === q + ' station') return
       if (
         list.length >= limit ||
         samePoint(item.point, opposite) ||
@@ -180,7 +187,14 @@ export function useSuggestions(
     // stops on Beach Road. A full station name still selects the station.
     // A stop sign such as Melbourne Zoo/Royal Park must not disappear
     // just because the last word also matches a place category.
-    if (grouped && /[/#]/u.test(query)) exact.forEach((m) => add(makeHint(m)))
+    // "South bank" is also the complete suburb name Southbank. Keep
+    // that choice above the list of businesses in the bank category.
+    if (grouped) {
+      for (const m of exact) {
+        if (/[/#]/u.test(query) || (m.exact && (m.kind === 'area' || m.kind === 'train')))
+          add(makeHint(m))
+      }
+    }
     if (grouped) {
       venues.forEach((m) => add(makeHint(m)))
       if (venues.length && !venues.some((m) => m.corrected)) return list
@@ -202,7 +216,7 @@ export function useSuggestions(
     nearby.forEach((m) => add(makeHint(m)))
     venues.forEach((m) => add(makeHint(m)))
     return list
-  }, [enabled, query, opposite, favorites, recent, result, hidden, origin])
+  }, [enabled, query, opposite, favorites, recent, result, hidden, origin, addingNumber])
   function keyboard(e: KeyboardEvent<HTMLInputElement>, select: (h: Hint) => void) {
     if (!items.length || e.nativeEvent.isComposing) return false
     if (e.key === 'Escape') {
@@ -244,10 +258,12 @@ export function PlaceHints({
   active,
   select,
   showGroup,
+  prompt,
   details,
 }: {
   items: Hint[]
   showGroup?: () => void
+  prompt?: string
   details: (h: Hint) => void
   origin: SearchOrigin
   active: number
@@ -269,7 +285,8 @@ export function PlaceHints({
           </button>
         ) : (
           <strong>
-            {items[0]?.corrected ? tr('Did you mean?', '你要找的是') : tr('Suggestions', '搜索建议')}
+            {prompt ??
+              (items[0]?.corrected ? tr('Did you mean?', '你要找的是') : tr('Suggestions', '搜索建议'))}
           </strong>
         )}
         <span>{relativeTo(origin)}</span>

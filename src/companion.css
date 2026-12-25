@@ -525,3 +525,64 @@
     visibility: hidden;
   }
 }
+
+/* One suggestion in the cat, with a secondary street choice only if needed. */
+.app .miniIsland .quickPlace {
+  padding: 6px 12px;
+  text-align: left;
+}
+.app .miniIsland .quickPlace button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  text-align: left;
+  border: 0;
+  color: var(--petrol);
+  background: transparent;
+  border-radius: 15px;
+  min-height: 43px;
+}
+.app .miniIsland .quickPlace .catPick {
+  padding: 8px 3px;
+  gap: 11px;
+  line-height: 1.3;
+}
+.quickPlace .catPick span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.quickPlace .catPick :is(b, small) {
+  display: block;
+}
+.quickPlace .catPick b {
+  font-size: 17px;
+  font-weight: 780;
+}
+.quickPlace .catPick small {
+  color: var(--tide);
+  font-size: 13px;
+  font-weight: 620;
+}
+.quickPlace .catPickIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: #fff;
+  color: var(--sea);
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+.app .miniIsland .quickPlace .catStreet {
+  border-top: 1px solid #bddfd5;
+  border-radius: 0 0 14px 14px;
+  padding: 9px 5px;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--sea);
+  font-weight: 690;
+}
+.app .miniIsland .quickPlace button:is(:focus-visible, :hover) {
+  background: #ffffffa8;
+}

@@ -34,6 +34,7 @@ export async function checkV2(browser, origin) {
       start() {
         if (!this.local) throw Error('remote recognition')
         window.micUses++
+        if (window.utterance !== 'deny') this.onstart?.()
         if (window.utterance === 'wait') return
         setTimeout(() => {
           if (window.utterance === 'deny') this.onerror?.({ error: 'not-allowed' })
@@ -204,7 +205,7 @@ export async function checkV2(browser, origin) {
     await click('小途助手')
     await p.evaluate(() => (window.utterance = 'deny'))
     await mic()
-    await see('麦克风权限')
+    await see('未获麦克风权限')
     await p.evaluate(() => (window.utterance = 'wait'))
     await mic()
     await see('正在听')

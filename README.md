@@ -1,10 +1,12 @@
 <p align="center"><img src="public/green-cat.svg" width="60" alt="Tripkeep’s apple cat"></p>
 
-# Tripkeep 3.1 · Reopen the route you actually saw
+# Tripkeep 3.2 · Reopen the route you actually saw
 
 **A Melbourne journey planner that remembers your route before you start navigation.** Preview several trips, close the tab, then pick up where you left off. If you chose a specific train or tram, Tripkeep keeps its stops, times and transfer together. The cat can answer questions about that trip or help check another service at your stop.
 
-[Quick start](#quick-start) · [Place pages and Tram 58](docs/V31.md) · [Map search](docs/V30.md) · [Voice measurements](#mixed-language-voice-check) · [How it works](#how-it-works) · [Tests](#verify-it-yourself) · [Data and licences](THIRD_PARTY.md)
+[Quick start](#quick-start) · [English voice and typing](docs/V32.md) · [Place pages and Tram 58](docs/V31.md) · [Map search](docs/V30.md) · [Voice measurements](#mixed-language-voice-check) · [How it works](#how-it-works) · [Tests](#verify-it-yourself) · [Data and licences](THIRD_PARTY.md)
+
+Type **i wanna go to flinderstreeeet** into the cat. [Choose the station or look for a street address](docs/v32/typo.png). For English voice input, tap the green waveform, allow the microphone and wait for **Listening**. No API key is needed.
 
 Tap a shop on the map or search for a beach, a café or a petrol station. Choose both places and the route opens automatically. Switch modes without re-entering either place.
 
@@ -39,7 +41,7 @@ Browser history and saved places belong to one browser profile, host and port. T
 
 Transitous supplies route options, timetables and stops. The separate Transport Victoria connection can add updates for a matched service. Address search, route planning and saved trips work without that token. The cat reads that itinerary locally in the selected app language. Optional cloud help can interpret a masked request. It cannot invent services or change the trip. A scheduled gap of an hour or more appears as time **between services**, including the transfer walk. This keeps very long overnight connections visible even if they arrive first.
 
-### Explore a place in 3.1
+### Explore a place
 
 Click a named shop or attraction on the map. In search, use the information button beside a result to inspect the place without changing the route. The star saves it. **Set start** and **Set destination** use that exact pin.
 
@@ -104,7 +106,7 @@ For everyday use, save a landmark as **School** in **Saved places**. Try “Take
 | Bilingual voice input | Connect a pay-as-you-go [Qianwen AI Beijing key](https://platform.qianwenai.com/home/api-keys) using [the Beijing option](http://127.0.0.1:4188/api/tripkeep/connect#qianwen). Open [Settings & privacy](http://127.0.0.1:4188/?view=settings), enable **Bilingual voice input**, close Settings and press the voice button on the cat. | Each deliberate tap can stream up to 12 seconds of audio to Beijing. A fixed set of public Melbourne names accompanies the request. Tripkeep adds no favourites, history or GPS coordinates. Spoken words can include private information. |
 | Text fallback | Independently enable **Use AI for unclear requests** in Settings after connecting Qwen or GLM. | When the app cannot interpret an eligible request, it replaces recognised places with temporary labels such as P0 and P1. The remaining words go to the chosen model. Avoid private details. |
 
-Both AI switches start off and reset on reload. The default voice path uses on-device recognition. English requires an installed Australian English speech pack. In Chinese mode, an optional Mandarin model can load on demand. If a local recogniser is unavailable, you can type. The app does not automatically upload audio.
+Both AI switches start off and reset on reload. The default voice path uses on-device recognition. When a compatible browser speech pack is missing, tapping the waveform loads the bundled English (41 MB) or Mandarin (44 MB) model on demand. The English fallback uses a US English model. You still need to allow the microphone. You can also type. The app does not automatically upload audio.
 
 Keys submitted through the [local setup page](server/connect.html) stay in the server process by default. To restore Victoria updates after restarting on Windows, tick **Remember on this Windows account** before verifying. Only **Saved with Windows protection** confirms that the encrypted copy could be read back. If the service says **Session only**, tick Remember and choose **Verify again** in the updated setup page. An older server with a key only in memory needs the original token entered once in the new service. **Disconnect** removes that saved copy. AI keys remain session-only. The form clears the input on submission. A successful text verification checks a synthetic trip, while speech access is checked on the first voice request. Usage charges may apply. The speech option is specific to **Qianwen AI (Beijing)**. The separate Alibaba Cloud Model Studio, BigModel and Z.ai options provide text fallback only. Use the key’s issuing platform and region. Never commit a key or put it in a variable beginning with `VITE_`.
 
@@ -140,7 +142,7 @@ Open the [voice report](docs/v24/voice-check.html) locally for both passes, the 
 | Choose a tool locally | [Goal-oriented planning](src/agent.ts) uses goap-solver to pick the next allowed action. [The confirmation control](src/AgentCard.tsx) grants exactly one request for the shown endpoints and preference. [Agent cases](tests/agent.test.ts) cover negative commands, unavailable evidence, exact aliases, service identity and per-trip walking pace. |
 | Restore the original service offline | [Identity](src/identity.ts) and [IndexedDB transactions](src/store.ts) preserve the service, stops, schedule, geometry and opening order. [Cross-tab tests](tests/routing.browser.mjs) exercise out-of-order updates. |
 | Avoid confident wrong answers | [Trip questions](src/tripQuestion.ts) select the relevant ride. [Answers](src/tripAnswers.ts) distinguish the plan, fresh observations, unknowns and what-if questions. [Tests](tests/tripAnswers.test.ts) cover wrong services, dates, transfer direction and cancellations. |
-| Handle a voice typo without guessing a campus | [Local recognition](src/speech.ts) uses the browser’s installed English or Mandarin speech pack. Mandarin can also load Vosk on demand. [Place matching](src/placeNames.ts) uses pinyin-pro and Damerau–Levenshtein. The rider confirms a result before a routing request. |
+| Handle a voice typo without guessing a campus | [Local recognition](src/speech.ts) uses the browser’s installed English or Mandarin speech pack. Both languages can load a bundled Vosk model on demand. [Place matching](src/placeNames.ts) uses pinyin-pro and Damerau–Levenshtein. The rider confirms a result before a routing request. |
 | Explore a detour without losing transit | [Transitous](src/api.ts) supplies transit and [road directions](src/road.ts). The [map](src/MapView.tsx) reuses MapLibre, Turf and math.gl. Standalone road previews can be restored. A linked detour keeps the original transit selection. |
 | Protect saved addresses | [Consent](src/placeConsent.ts) is off by default. Optional ranking retains at most 20 confirmed favourite IDs with timestamps for 30 days. [Browser checks](tests/places.browser.mjs) cover edits in a second tab, demo isolation and draft restoration. |
 
@@ -157,6 +159,7 @@ npm run test:browser
 
 - [Agent evaluation](tests/evaluate-agent.mjs) prints action traces, permission assertions and warm text-processing percentiles. Timings exclude speech recognition, disk, rendering and network. The fixture set is small and disclosed.
 - The unit suite uses fixtures. The [browser suite](tests/browser.mjs) builds a separate site, blocks external traffic and uses Edge on Windows. On other systems install Chromium with `npx playwright install chromium` first. The [CI configuration](.github/workflows/check.yml) covers the unit suite, build and browser checks. A clean build without a project contact also supports `node tests/release.browser.mjs` to verify offline recovery and trip questions in both languages on a 320 × 568 screen.
+- Run `npm run test:voice:en` with Microsoft Zira and David on Windows to check [24 English voice requests](tests/english-voice.browser.mjs). The test uses synthetic audio and switches the browser offline for the second voice. [Release notes and measurements](docs/V32.md) describe how to read the results.
 - The optional [Mandarin acoustic test](tests/local-voice.browser.mjs) exercises the local browser model. Run `npm run test:voice` to test it separately. On Windows it needs a Mandarin system voice. Alternatively use `node tests/local-voice.browser.mjs --wav place.wav transfer.wav` with synthetic Mandarin recordings of “去墨大” and “在哪换乘”. It checks that the speech model stays off the initial page and can be reused after a network cutoff.
 - [Hybrid evaluation](tests/evaluate-hybrid.mjs) checks local travel requests, boarding constraints, privacy refusals and simulated structured replies. It reports warm text latency. No API key or microphone is used.
 - Run `npm audit` separately when registry access is available. [2.1 measurements](docs/V21_AGENT.md) explain the test setup, privacy boundaries and limitations.
@@ -167,7 +170,7 @@ The [Transitous usage policy](https://transitous.org/api/) allows light prototyp
 
 Automatic public transport updates are available while the current followed trip is visible, with a configured feed and a matched service. A manual same-stop query sends the boarding stop ID. Switching requests the selected service ID once. The map can request tiles for the viewed area. Submitted addresses, confirmed endpoints and manual service refreshes use separate requests. See [privacy and retention](docs/V2_DESIGN.md#data-boundaries). The app supports route previews, in-app notices and offline access to saved itineraries after the app shell has been cached. Old predictions are marked for verification. It has no continuous background tracking, lock-screen push, live driving traffic or turn-by-turn guidance.
 
-[MIT](LICENSE) covers Tripkeep's own code. The [Mandarin model](public/voice/NOTICE.txt), font, map and data have [separate terms](THIRD_PARTY.md).
+[MIT](LICENSE) covers Tripkeep's own code. The [English and Mandarin models](public/voice/NOTICE.txt), font, map and data have [separate terms](THIRD_PARTY.md).
 
 
 [Earlier setup guide in Chinese](docs/START.md) · [Version 2.3 setup and station evidence](docs/V23.md) · [Agent design](docs/V21_AGENT.md) · [Version 2.2 research](docs/V22.md) · [Technical decisions](docs/V2_DESIGN.md)

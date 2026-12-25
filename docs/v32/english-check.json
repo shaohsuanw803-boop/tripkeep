@@ -1,0 +1,225 @@
+{
+  "app": "Tripkeep 3.2.0",
+  "date": "2026-12-25",
+  "setup": "Microsoft Edge on Windows. Clean synthetic samples through the bundled US English Vosk fallback. Fresh tab for each clip. David used cached assets with the test server stopped. No physical microphone or online speech provider.",
+  "test": "npm run test:voice:en",
+  "timing": "tapToReadyMs measures a tap to listening. endToSuggestionMs measures WAV end to the first suggestion in the page. Missing end events are null and excluded from latency statistics.",
+  "measurements": [
+    {
+      "voice": "Zira",
+      "offline": false,
+      "phrase": "I want to go to Flinders Street Station",
+      "transcript": "i want to go to flinders street station",
+      "suggestion": "Flinders Street Station",
+      "tapToReadyMs": 2042,
+      "endToSuggestionMs": 134
+    },
+    {
+      "voice": "Zira",
+      "offline": false,
+      "phrase": "Take me to Southern Cross Station",
+      "transcript": "take me to southern cross station",
+      "suggestion": "Southern Cross Station",
+      "tapToReadyMs": 1018,
+      "endToSuggestionMs": 254
+    },
+    {
+      "voice": "Zira",
+      "offline": false,
+      "phrase": "I want to go to Melbourne Museum",
+      "transcript": "i want to go to melbourne museum",
+      "suggestion": "Melbourne Museum",
+      "tapToReadyMs": 899,
+      "endToSuggestionMs": 56
+    },
+    {
+      "voice": "Zira",
+      "offline": false,
+      "phrase": "I wanna go to Flinders Street",
+      "transcript": "i wanna go to flinders street",
+      "suggestion": "Flinders Street Station",
+      "tapToReadyMs": 906,
+      "endToSuggestionMs": 219
+    },
+    {
+      "voice": "Zira",
+      "offline": false,
+      "phrase": "Take me to Melbourne Central",
+      "transcript": "take me to melbourne central",
+      "suggestion": "Melbourne Central Station",
+      "tapToReadyMs": 1030,
+      "endToSuggestionMs": 487
+    },
+    {
+      "voice": "Zira",
+      "offline": false,
+      "phrase": "Walk to the University of Melbourne",
+      "transcript": "walk to the university of melbourne",
+      "suggestion": "The University of Melbourne",
+      "tapToReadyMs": 1009,
+      "endToSuggestionMs": 156
+    },
+    {
+      "voice": "Zira",
+      "offline": false,
+      "phrase": "I wanna go to Docklands",
+      "transcript": "i wanna go to docklands",
+      "suggestion": "Docklands",
+      "tapToReadyMs": 942,
+      "endToSuggestionMs": 485
+    },
+    {
+      "voice": "Zira",
+      "offline": false,
+      "phrase": "Take me to Saint Kilda Beach",
+      "transcript": "take me to st kilda beach",
+      "suggestion": "St Kilda Beach",
+      "tapToReadyMs": 981,
+      "endToSuggestionMs": 267
+    },
+    {
+      "voice": "Zira",
+      "offline": false,
+      "phrase": "I wanna go to Queen Victoria Market",
+      "transcript": "i wanna go to queen victoria market",
+      "suggestion": "Queen Victoria Market",
+      "tapToReadyMs": 938,
+      "endToSuggestionMs": 457
+    },
+    {
+      "voice": "Zira",
+      "offline": false,
+      "phrase": "Take me to Melbourne Airport",
+      "transcript": "take me to melbourne airport",
+      "suggestion": "Melbourne Airport",
+      "tapToReadyMs": 1009,
+      "endToSuggestionMs": 147
+    },
+    {
+      "voice": "Zira",
+      "offline": false,
+      "phrase": "I want to go to Southbank",
+      "transcript": "i want to go to south bank",
+      "suggestion": "Southbank",
+      "tapToReadyMs": 964,
+      "endToSuggestionMs": 600
+    },
+    {
+      "voice": "Zira",
+      "offline": false,
+      "phrase": "Take me to Marvel Stadium",
+      "transcript": "take me to marvel stadium",
+      "suggestion": "Marvel Stadium",
+      "tapToReadyMs": 974,
+      "endToSuggestionMs": 191
+    },
+    {
+      "voice": "David",
+      "offline": true,
+      "phrase": "I want to go to Flinders Street Station",
+      "transcript": "i want to go to flinders street station",
+      "suggestion": "Flinders Street Station",
+      "tapToReadyMs": 1133,
+      "endToSuggestionMs": 42
+    },
+    {
+      "voice": "David",
+      "offline": true,
+      "phrase": "Take me to Southern Cross Station",
+      "transcript": "take me to southern cross station",
+      "suggestion": "Southern Cross Station",
+      "tapToReadyMs": 923,
+      "endToSuggestionMs": 174
+    },
+    {
+      "voice": "David",
+      "offline": true,
+      "phrase": "I want to go to Melbourne Museum",
+      "transcript": "i want to go to melbourne museum",
+      "suggestion": "Melbourne Museum",
+      "tapToReadyMs": 906,
+      "endToSuggestionMs": 236
+    },
+    {
+      "voice": "David",
+      "offline": true,
+      "phrase": "I wanna go to Flinders Street",
+      "transcript": "i wanna go to flinders street",
+      "suggestion": "Flinders Street Station",
+      "tapToReadyMs": 948,
+      "endToSuggestionMs": 193
+    },
+    {
+      "voice": "David",
+      "offline": true,
+      "phrase": "Take me to Melbourne Central",
+      "transcript": "take me to melbourne central",
+      "suggestion": "Melbourne Central Station",
+      "tapToReadyMs": 911,
+      "endToSuggestionMs": 464
+    },
+    {
+      "voice": "David",
+      "offline": true,
+      "phrase": "Walk to the University of Melbourne",
+      "transcript": "walk to the university of melbourne",
+      "suggestion": "The University of Melbourne",
+      "tapToReadyMs": 928,
+      "endToSuggestionMs": 152
+    },
+    {
+      "voice": "David",
+      "offline": true,
+      "phrase": "I wanna go to Docklands",
+      "transcript": "i wanna go to docklands",
+      "suggestion": "Docklands",
+      "tapToReadyMs": 916,
+      "endToSuggestionMs": 469
+    },
+    {
+      "voice": "David",
+      "offline": true,
+      "phrase": "Take me to Saint Kilda Beach",
+      "transcript": "take me to st kilda beach",
+      "suggestion": "St Kilda Beach",
+      "tapToReadyMs": 932,
+      "endToSuggestionMs": 227
+    },
+    {
+      "voice": "David",
+      "offline": true,
+      "phrase": "I wanna go to Queen Victoria Market",
+      "transcript": "i wanna go to queen victoria market",
+      "suggestion": "Queen Victoria Market",
+      "tapToReadyMs": 906,
+      "endToSuggestionMs": 330
+    },
+    {
+      "voice": "David",
+      "offline": true,
+      "phrase": "Take me to Melbourne Airport",
+      "transcript": "take me to melbourne airport",
+      "suggestion": "Melbourne Airport",
+      "tapToReadyMs": 899,
+      "endToSuggestionMs": 325
+    },
+    {
+      "voice": "David",
+      "offline": true,
+      "phrase": "I want to go to Southbank",
+      "transcript": "i want to go to south bank",
+      "suggestion": "Southbank",
+      "tapToReadyMs": 915,
+      "endToSuggestionMs": 567
+    },
+    {
+      "voice": "David",
+      "offline": true,
+      "phrase": "Take me to Marvel Stadium",
+      "transcript": "take me to marvel stadium",
+      "suggestion": "Marvel Stadium",
+      "tapToReadyMs": 960,
+      "endToSuggestionMs": null
+    }
+  ]
+}

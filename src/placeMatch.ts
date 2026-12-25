@@ -1,6 +1,7 @@
 import { tr } from './language.ts'
 import { aliasKey, type Favorite } from './favorites.ts'
-import { matchPlaces, type PlaceCandidate } from './placeNames.ts'
+import { englishTravel } from './travelEnglish.ts'
+import { matchPlaces, stationOnStreet, type PlaceCandidate } from './placeNames.ts'
 import { samePoint } from './shortcuts.ts'
 import { parsePoint } from './utils.ts'
 
@@ -115,7 +116,9 @@ export function interpretPlace(text: string, favorites: Favorite[], recent: stri
     .replace(/[。!]+$/u, '')
     .trim()
   if (!raw || raw.length > 256 || /[\r\n]/u.test(raw)) return clarify()
-  const input = raw.replace(/\s+/gu, ' ').replace(/(?<=\p{Script=Han})\s+(?=\p{Script=Han})/gu, '')
+  const input = englishTravel(raw, favorites)
+    .replace(/\s+/gu, ' ')
+    .replace(/(?<=\p{Script=Han})\s+(?=\p{Script=Han})/gu, '')
   if (questions.test(input))
     return clarify(
       tr(
@@ -155,8 +158,22 @@ export function interpretPlace(text: string, favorites: Favorite[], recent: stri
     return clarify(tr('Choose one travel mode and one destination.', '请选择一种出行方式和一个目的地。'))
   const find = (s: string) => {
     if (reserved.has(aliasKey(s)) && !favorites.some((f) => aliasKey(f.label) === aliasKey(s))) return []
-    if (street.test(s) && looksLikeAddress(s)) return []
-    return matchPlaces(s, favorites, recent)
+    const station = stationOnStreet(s)
+    // A literal street is still a public address. Offer the alternative only
+    // when the passenger explicitly asks the cat or the spelling is unclear.
+    if (street.test(s) && looksLikeAddress(s) && station?.reason !== '拼写相近') return []
+    const hits = matchPlaces(s, favorites, recent)
+    if (hits.length) return hits
+    if (station) return [station]
+    // Spoken names may include an article or a train qualifier. Try these
+    // variants only against known local names, never against a house number.
+    if (/^[a-z ]+$/iu.test(s)) {
+      const simple = s
+        .replace(/^the /iu, '')
+        .replace(/ (?:train station|railway station|stn)$/iu, ' Station')
+      if (simple !== s) return matchPlaces(simple, favorites, recent)
+    }
+    return hits
   }
   let candidates = find(destination)
   if (exclude) {

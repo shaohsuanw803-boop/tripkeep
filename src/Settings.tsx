@@ -361,8 +361,8 @@ export function Settings({
         </p>
         <p className="muted">
           {tr(
-            'Voice starts only when you tap. By default, speech is processed on this device. The optional bilingual mode sends audio from the cat to Qwen in Beijing. Tripkeep doesn’t save recordings or conversations. Offline Mandarin may download a 44 MB model. Walking and driving previews keep your selected transit trip intact.',
-            '默认在本机识别。中英混合听写仅用于小途，开启后本句原声会传至千问北京。点语音输入后才会使用麦克风，语音和问答内容不存入行程。浏览器没有本机语音时，首次加载约 44 MB 的普通话模型。查询地址或路线前可先核对地点。驾车和步行预览不会覆盖原班次。',
+            'Voice starts only when you tap. By default, speech is processed on this device. The optional bilingual mode sends audio from the cat to Qwen in Beijing. Tripkeep doesn’t save recordings or conversations. If the browser has no offline pack, the first tap loads English (41 MB) or Mandarin (44 MB). Walking and driving previews keep your selected transit trip intact.',
+            '默认在本机识别。中英混合听写仅用于小途，开启后本句原声会传至千问北京。点语音输入后才会使用麦克风，语音和问答内容不存入行程。浏览器没有本机语音时，首次使用时将加载英语（约 41 MB）或普通话（约 44 MB）模型。查询地址或路线前可先核对地点。驾车和步行预览不会覆盖原班次。',
           )}
         </p>
         <p className="muted">

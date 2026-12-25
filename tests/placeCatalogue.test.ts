@@ -29,6 +29,29 @@ test('Docklands ranks first for typed prefixes, a postcode and misspellings', ()
     assert.equal(new Set(names).size, names.length)
   }
 })
+test('Spoken spaces may split a suburb or join a station, but never change street numbers', () => {
+  for (const [phrase, name] of [
+    ['south bank', 'Southbank'],
+    ['Dock lands', 'Docklands'],
+    ['Park Ville', 'Parkville'],
+    ['southyarra', 'South Yarra'],
+    ['FootscrayStation', 'Footscray Station'],
+  ]) {
+    const [first] = find(phrase)
+    assert.equal(first?.point.name, name, phrase)
+    assert.equal(first.exact, true, phrase)
+    assert.equal(first.corrected, false, phrase)
+  }
+  for (const phrase of [
+    '13 South Bank',
+    'South Bank Rd',
+    'bank near South',
+    'South / Bank',
+    'South Bank ATM',
+  ]) {
+    assert.ok(!find(phrase).some((m) => m.exact && m.point.name === 'Southbank'), phrase)
+  }
+})
 test('Queries use complete words, street aliases and literal house numbers', () => {
   assert.deepEqual(find('__proto__'), find('proto'))
   assert.equal(find('Box Hill')[0].point.name, 'Box Hill')

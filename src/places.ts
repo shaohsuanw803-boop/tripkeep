@@ -16,7 +16,14 @@ export function locationLabel(value: string) {
   return displayName(value === '我的位置' ? '上次定位' : value)
 }
 
-const compact = (p: Point) => short(locationLabel(p.name))
+// Keeping "Station" here distinguishes a named station from its street.
+// Spoken questions can still match the shorter local name.
+export function endpointName(name: string) {
+  return /\b(?:Street|Road|Avenue|Lane|Parade|Drive|St|Rd) Station$/i.test(name)
+    ? displayName(name)
+    : short(name)
+}
+const compact = (p: Point) => endpointName(locationLabel(p.name))
 // Only add an area when the same display name occurs in more than one locality.
 export function ambiguousPlaces(history: Pick<Journey, 'from' | 'to'>[]) {
   const details = new Map<string, string>()

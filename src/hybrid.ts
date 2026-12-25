@@ -1,4 +1,5 @@
 import { tr, english, savedLabel, placeLabel } from './language.ts'
+import { englishTravel } from './travelEnglish.ts'
 import { blocksTripAction } from './utterance.ts'
 import { aliasKey, type Favorite } from './favorites.ts'
 import { goalFrom } from './agent.ts'
@@ -17,6 +18,9 @@ const privateOrUnsupported =
   /[0-9]|\b(?:P[012]|no|cancel|forget|never|don['’]?t|do not|tomorrow|yesterday|tonight|instead|not|gps|contact|email|next week|later)\b|明早|晚上|早上|明天|昨天|今晚|下周|上午|下午|还原出厂|删|清除|忽略|提醒|取消|定位|点半|几点出发|买票|支付|发给|联系|别去|不回|不去|不想去|不要去|不要发|别发|不要用|不用|别用|不要查|别查|不要看|不要开|别开|别回|不是|或是|还是去|再去|下车后再|途经|附近|旁边|隔壁|对面|路口|地图坐标|住宅区|住在|不许|别把|@|[:：/\\]|[\r\n]/iu
 const flags = /^[\p{Script=Han}a-z ,.?!'’、。-]*$/iu
 export const speechPlaces = [
+  'Flinders Street Station',
+  'Melbourne Museum',
+  'Docklands',
   'Melbourne Central',
   'Southern Cross',
   'Monash',
@@ -29,22 +33,14 @@ export const speechPlaces = [
 export function shortCommand(raw: string, pins: Favorite[]) {
   const s = raw.trim()
   if (pins.some((f) => aliasKey(f.label) === aliasKey(s))) return raw
-  // Preserve supported English requests verbatim in the route editor.
-  if (english && !/\p{Script=Han}/u.test(s))
-    return s.replace(
-      /^(?:i want to|i(?:['’]d| would) like to|can you|could you|please)\s+(?=(?:go to|walk to|drive to|walk from|drive from|take me to)\s)/iu,
-      '',
-    )
+  const command = englishTravel(s, pins)
+  if (english && !/\p{Script=Han}/u.test(s)) return command
   // Resolve simple purpose suffixes without sending any text off the device.
   const purpose = s.match(
     /^(?:今天有课[,， ]*)?(?:我)?(?:想要|想|要)?(?:坐车|乘车)?去(学校|公司)(?:上课|上班)?$/u,
   )
   if (purpose && pins.some((f) => f.label === purpose[1])) return '去' + purpose[1]
-  return s
-    .replace(
-      /^(?:i want to|i(?:'d| would) like to|can you|could you|please)\s+(?=(?:go to|walk to|drive to|walk from|drive from|take me to)\s)/iu,
-      '',
-    )
+  return command
     .replace(
       /^(?:请|麻烦|我想要|我想|我要|想要|想)?\s*(walk(?:ing)?|drive|driving)\s*(?=去|到|从|回)/iu,
       (_, word: string) => (/^walk/iu.test(word) ? '步行' : '开车'),

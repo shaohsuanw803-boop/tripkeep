@@ -1,4 +1,15 @@
-Tripkeep Mandarin speech assets
+Tripkeep English and Mandarin speech assets
+
+The English model is vosk-model-small-en-us-0.15 from Alpha Cephei / Vosk.
+Source https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+Catalog https://alphacephei.com/vosk/models
+License Apache License 2.0, included in LICENSE.txt beside this notice.
+The original ZIP was repackaged on 2026-12-25 for vosk-browser with
+the model/ archive root. All 14 model files were verified byte-for-byte.
+Original ZIP SHA-256
+30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498
+Shipped archive SHA-256
+da42eab1897a61012f53106a7d7c83a0b6b3c0333de521c4201ca4e398c38a03
 
 The model is vosk-model-small-cn-0.22 from Alpha Cephei / Vosk.
 Source https://alphacephei.com/vosk/models/vosk-model-small-cn-0.22.zip

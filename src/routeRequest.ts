@@ -1,6 +1,7 @@
 import { aliasKey, type Favorite } from './favorites.ts'
 import type { TravelMode } from './placeMatch.ts'
 import { plannerInput } from './plannerInput.ts'
+import { englishTravel } from './travelEnglish.ts'
 import { blocksTripAction } from './utterance.ts'
 
 export type RouteRequest = { from?: string; to: string; mode?: TravelMode }
@@ -23,7 +24,9 @@ export function routeRequest(raw: string, favorites: Favorite[]): RouteRequest |
     )
   )
     return
-  const input = clean.replace(/^(?:please|hey tripkeep,?)\s+/iu, '').replace(/\s+/gu, ' ')
+  const input = englishTravel(clean, favorites)
+    .replace(/^(?:please|hey tripkeep,?)\s+/iu, '')
+    .replace(/\s+/gu, ' ')
   const lead = [
     /^(?:how (?:do|can|would|should) (?:i|we)|how to|can i) (?:get|go|travel) /iu,
     /^(?:can|could|would) you (?:take|get|direct|guide) me /iu,

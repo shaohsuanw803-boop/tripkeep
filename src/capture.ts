@@ -38,8 +38,8 @@ function stopTracks(stream: MediaStream) {
 const modelError = () =>
   new Error(
     tr(
-      'Couldn’t load the Mandarin language pack. Check your connection.',
-      '中文语音包加载失败，联网后可重试。',
+      'Couldn’t load offline voice. Reconnect and tap the voice button again.',
+      '离线语音包加载失败，请联网后重试。',
     ),
   )
 
@@ -76,7 +76,10 @@ function load(model: Model) {
 function permissionError(e: unknown) {
   const name = (e as Error)?.name
   if (name === 'NotAllowedError' || name === 'SecurityError')
-    return tr('Microphone permission denied. You can still type.', '未获麦克风权限，可以直接输入文字。')
+    return tr(
+      'Microphone blocked. Allow it for this site, then try again.',
+      '未获麦克风权限，可以直接输入文字。',
+    )
   if (name === 'NotFoundError' || name === 'NotReadableError')
     return tr('No microphone found.', '找不到可用的麦克风。')
   return tr('Voice input is unavailable. Try typing.', '无法使用本机语音，请改用文字。')

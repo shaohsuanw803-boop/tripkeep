@@ -276,6 +276,7 @@ async function checkDraftUI(ctx) {
         }
         start() {
           if (!this.local || !this.interimResults) throw Error('Expected local interim recognition')
+          this.onstart?.()
           window.heard = (text, isFinal = false) =>
             this.onresult?.({
               resultIndex: 0,

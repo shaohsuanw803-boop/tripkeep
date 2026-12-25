@@ -11,6 +11,7 @@ type Session = { cancel: AbortController; finish: AbortController }
 export function VoiceControl({
   onText,
   onStart,
+  onListening,
   hints = [],
   extended = false,
   waveform = false,
@@ -18,6 +19,7 @@ export function VoiceControl({
 }: {
   onText: (text: string) => void
   onStart?: () => void
+  onListening?: () => void
   hints?: string[]
   extended?: boolean
   waveform?: boolean
@@ -105,7 +107,9 @@ export function VoiceControl({
         },
         status: (info) => {
           if (current.current !== token) return
-          setReady(info.startsWith(tr('Listening', '正在听')))
+          const listening = info.startsWith(tr('Listening', '正在听'))
+          setReady(listening)
+          if (listening) onListening?.()
           setStatus(info)
         },
       })

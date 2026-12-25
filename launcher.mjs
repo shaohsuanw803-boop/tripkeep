@@ -42,11 +42,14 @@ function upToDate() {
     'fonts/tripkeep-sc.woff2',
     'voice/mic.js',
     'voice/zh-0.22.tar.gz',
+    'voice/en-0.15.tar.gz',
   ]
   if (!required.every((f) => existsSync(join('dist', f)) && statSync(join('dist', f)).size > 0))
     return false
-  if (statSync('dist/voice/zh-0.22.tar.gz').size !== statSync('public/voice/zh-0.22.tar.gz').size)
-    return false
+  for (const name of ['zh-0.22.tar.gz', 'en-0.15.tar.gz']) {
+    if (statSync(join('dist', 'voice', name)).size !== statSync(join('public', 'voice', name)).size)
+      return false
+  }
   const assets = join('dist', 'assets')
   if (!existsSync(assets)) return false
   const names = readdirSync(assets)

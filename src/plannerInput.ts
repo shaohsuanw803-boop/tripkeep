@@ -1,4 +1,5 @@
 import { tr } from './language.ts'
+import { englishTravel } from './travelEnglish.ts'
 import { publicAddress } from './addressPrivacy.ts'
 import { blocksTripAction, travelWords, extractPreference, type DirectionChoice } from './utterance.ts'
 import type { Favorite } from './favorites.ts'
@@ -62,7 +63,7 @@ export function plannerInput(
     )
   if (index !== 1 || original.kind === 'place' || original.kind === 'pair' || original.kind === 'resume')
     return readEntry(text, favorites, index, originSet, recent, selectedStart, original)
-  const spoken = travelWords(text)
+  const spoken = travelWords(englishTravel(text, favorites))
   const pref = extractPreference(spoken)
   if (pref.invalid)
     return help(

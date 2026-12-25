@@ -60,7 +60,7 @@ The bundled [Wikimedia Commons thumbnails](src/placePhotos.ts) are unmodified. T
 
 ## Speech, font and icons
 
-- [Vosk Mandarin model catalogue](https://alphacephei.com/vosk/models), model `vosk-model-small-cn-0.22`. The bundle includes the [notice with original and shipped hashes](public/voice/NOTICE.txt), [Apache 2.0 license](public/voice/LICENSE.txt) and repackaged model. Its files were preserved inside a `model/` directory for [vosk-browser](https://github.com/ccoreilly/vosk-browser). No audio samples or personal recordings are distributed.
+- [Vosk model catalogue](https://alphacephei.com/vosk/models), models `vosk-model-small-cn-0.22` and `vosk-model-small-en-us-0.15`. The bundle includes the [notice with original and shipped hashes](public/voice/NOTICE.txt), [Apache 2.0 license](public/voice/LICENSE.txt) and repackaged models. Each archive preserves the original files under `model/` for [vosk-browser](https://github.com/ccoreilly/vosk-browser). No audio samples or personal recordings are distributed.
 - The companion uses [Nunito Sans](https://fontsource.org/fonts/nunito-sans) through Fontsource, copyright 2016 The Nunito Sans Project Authors, [SIL Open Font License 1.1](public/fonts/NunitoSans-OFL.txt).
 - Tripkeep Sans SC is a renamed WOFF2 subset of [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc), copyright 2014–2021 Adobe, [SIL Open Font License 1.1](public/fonts/NotoSC-OFL.txt). The local subset covers companion labels. Other glyphs use device fonts.
 - Manrope variable font, copyright 2019 The Manrope Project Authors, [SIL Open Font License 1.1](public/Manrope-OFL.txt). Loaded locally through [Fontsource](https://fontsource.org/fonts/manrope).

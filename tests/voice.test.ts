@@ -32,6 +32,8 @@ function fake() {
     interimResults = true
     onresult: ((e: unknown) => void) | null = null
     onend: (() => void) | null = null
+    onaudiostart: (() => void) | null = null
+    onstart: (() => void) | null = null
     onerror: ((e: unknown) => void) | null = null
     start() {
       assert.equal(this.local, true)
@@ -60,6 +62,49 @@ function fake() {
   return { Local, events, instance: () => last }
 }
 const turn = () => new Promise((resolve) => setTimeout(resolve, 0))
+test('waiting for native microphone permission does not consume recording time', async (ctx) => {
+  ctx.mock.timers.enable({ apis: ['setTimeout'] })
+  const { instance, Local, events } = fake()
+  const status: string[] = []
+  const request = listenOnce(
+    { ...options(), language: 'en-AU', status: (label: string) => status.push(label) },
+    Local,
+  )
+  await new Promise((resolve) => setImmediate(resolve))
+  const device = instance()
+  const listening = () => status.filter((label) => /Listening|正在听/u.test(label)).length
+  device.onstart?.()
+  ctx.mock.timers.tick(15_000)
+  assert.equal(listening(), 0)
+  assert.ok(!events.includes('stop'))
+  const audioStart = device.onaudiostart
+  audioStart?.()
+  assert.equal(listening(), 1)
+  ctx.mock.timers.tick(11_999)
+  assert.ok(!events.includes('stop'))
+  audioStart?.()
+  ctx.mock.timers.tick(1)
+  assert.equal(await request, '从家到学校')
+  assert.equal(listening(), 1)
+  assert.equal(device.onaudiostart, null)
+  audioStart?.()
+  assert.equal(listening(), 1)
+})
+test('a stalled permission prompt expires without announcing recording or retrying', async (ctx) => {
+  ctx.mock.timers.enable({ apis: ['setTimeout'] })
+  const { instance, Local, events } = fake()
+  const status: string[] = []
+  const request = listenOnce({ ...options(), status: (s: string) => status.push(s) }, Local)
+  await new Promise((resolve) => setImmediate(resolve))
+  const audioStart = instance().onaudiostart
+  const failure = assert.rejects(request, /timed out|超时/u)
+  ctx.mock.timers.tick(30_000)
+  await failure
+  audioStart?.()
+  assert.ok(!status.some((label) => /Listening|正在听/u.test(label)))
+  assert.equal(events.filter((e) => e === 'abort').length, 1)
+  assert.equal(instance().onaudiostart, null)
+})
 test('only a local pack may hear one utterance, and only the final text is returned', async () => {
   assert.equal(typeof listenOnce, 'function')
   const t = fake(),
@@ -264,4 +309,41 @@ test('a language pack still being installed is rechecked at the next tap', async
   t.instance().say('去墨大')
   assert.equal(await r, '去墨大')
   assert.equal(t.events.filter((e) => e.startsWith('check-')).length, 2)
+})
+test('an unsupported local English pack can fall back once without a cloud request', async () => {
+  for (const code of ['language-not-supported', 'phrases-not-supported']) {
+    const t = fake()
+    let attempts = 0
+    const req = listenOnce(
+      { ...options(), language: 'en-AU' },
+      t.Local,
+      async (o: { language: string }) => {
+        assert.equal(o.language, 'en-AU')
+        attempts++
+        return 'Flinders Street Station'
+      },
+      async () => {
+        throw Error('unexpected cloud dictation')
+      },
+    )
+    await turn()
+    t.instance().onerror?.({ error: code })
+    assert.equal(await req, 'Flinders Street Station')
+    assert.equal(attempts, 1)
+    assert.equal(t.events.filter((e) => e === 'abort').length, 1)
+  }
+})
+test('an unavailable English pack never retries on a denial, a capture error or silence', async () => {
+  for (const code of ['not-allowed', 'service-not-allowed', 'no-speech', 'audio-capture']) {
+    const t = fake()
+    let attempts = 0
+    const req = listenOnce({ ...options(), language: 'en-AU' }, t.Local, async () => {
+      attempts++
+      return ''
+    })
+    await turn()
+    t.instance().onerror?.({ error: code })
+    await assert.rejects(req)
+    assert.equal(attempts, 0)
+  }
 })

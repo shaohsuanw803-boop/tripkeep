@@ -50,9 +50,18 @@ function createIndex() {
 export function createCatalogue(rows: CatalogueRow[]) {
   const main = createIndex(),
     stops = createIndex()
+  // Treat misplaced spaces in a whole locality or station as an exact name.
+  // Keep the original input and never join house numbers or intersections.
+  const joined = new Map<string, { id: number }[]>()
   rows.forEach(([name, , , kind, postcode], id) => {
     const index = kind === 'area' || kind === 'train' ? main : stops
     index.add({ id, name, postcode })
+    if (index === main && /^[a-z ]+$/i.test(name)) {
+      const key = name.toLowerCase().replaceAll(' ', '')
+      const entries = joined.get(key) ?? []
+      entries.push({ id })
+      joined.set(key, entries)
+    }
   })
   function search(query: string): MatchPlace[] {
     const term = searchKey(query)
@@ -74,8 +83,13 @@ export function createCatalogue(rows: CatalogueRow[]) {
       local = local.filter((hit) => rows[hit.id][4]?.startsWith(term))
       nearby = []
     } else if (/^\d+\s/.test(term)) return []
+    const compact = term.replaceAll(' ', '')
+    const respaced =
+      compact.length >= 5 && /^[a-z ]+$/i.test(query.trim())
+        ? (joined.get(compact) ?? []).filter(({ id }) => searchKey(rows[id][0]) !== term)
+        : []
     let corrected = false
-    if (!local.length && !nearby.length && term.length >= 5 && !/\d/.test(term)) {
+    if (!respaced.length && !local.length && !nearby.length && term.length >= 5 && !/\d/.test(term)) {
       corrected = true
       const close = main.search(term, { ...settings, prefix: false, fuzzy: 0.42, maxFuzzy: 3 })
       // Present one clear correction with its nearby named stops. A typo never
@@ -95,7 +109,7 @@ export function createCatalogue(rows: CatalogueRow[]) {
     const names = new Set<string>()
     // Prioritise exact labels, then retain MiniSearch's relevance order.
     const exact = local.filter((hit) => searchKey(rows[hit.id][0]) === term || rows[hit.id][4] === term)
-    for (const { id } of [...exact, ...local.slice(0, 16), ...nearby, ...local.slice(16)]) {
+    for (const { id } of [...exact, ...respaced, ...local.slice(0, 16), ...nearby, ...local.slice(16)]) {
       const [name, lat, lon, kind, code] = rows[id]
       const key = kind + ' ' + searchKey(name).replaceAll(' ', '')
       if (names.has(key)) continue
@@ -106,9 +120,10 @@ export function createCatalogue(rows: CatalogueRow[]) {
         // Match the sign in the entered order. The same intersection can
         // have a different bus stop when the street names are reversed.
         exact:
-          kind === 'tram' &&
-          (words(name).join(' ') === parts.join(' ') ||
-            words(name.replace(/\s*#[a-z]?\d+[a-z]?$/i, '')).join(' ') === parts.join(' ')),
+          respaced.some((row) => row.id === id) ||
+          (kind === 'tram' &&
+            (words(name).join(' ') === parts.join(' ') ||
+              words(name.replace(/\s*#[a-z]?\d+[a-z]?$/i, '')).join(' ') === parts.join(' '))),
         corrected,
       })
       if (matches.length === 48) break

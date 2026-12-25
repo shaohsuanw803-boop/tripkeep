@@ -19,6 +19,8 @@ type Device = {
   phrases?: unknown[]
   onresult: ((event: { results: ArrayLike<Sample>; resultIndex: number }) => void) | null
   onerror: ((event: { error: string }) => void) | null
+  onaudiostart?: (() => void) | null
+  onstart?: (() => void) | null
   onend: (() => void) | null
   start: () => void
   stop: () => void
@@ -54,11 +56,12 @@ function browserEngine() {
   const w = globalThis as { SpeechRecognition?: Engine; webkitSpeechRecognition?: Engine }
   return w.SpeechRecognition ?? w.webkitSpeechRecognition
 }
+class UnsupportedLocalPack extends Error {}
 function nativeOnce(o: VoiceOptions, Constructor: Engine): Promise<string> {
   const engine = new Constructor()
   engine.processLocally = true
   if (engine.processLocally !== true)
-    throw new Error(tr('On-device speech is unavailable.', '无法开启本机识别。'))
+    throw new UnsupportedLocalPack(tr('On-device speech is unavailable.', '无法开启本机识别。'))
   engine.lang = o.language
   engine.continuous = false
   engine.interimResults = true
@@ -77,7 +80,9 @@ function nativeOnce(o: VoiceOptions, Constructor: Engine): Promise<string> {
     }
   }
   return new Promise((resolve, reject) => {
+    const readyEvent = 'onaudiostart' in engine ? 'onaudiostart' : 'onstart'
     let ended = false,
+      listening = false,
       stopping = false
     let timer: ReturnType<typeof setTimeout>
     function done(value?: string, err?: Error) {
@@ -86,6 +91,7 @@ function nativeOnce(o: VoiceOptions, Constructor: Engine): Promise<string> {
       clearTimeout(timer)
       o.signal.removeEventListener('abort', cancel)
       o.finish.removeEventListener('abort', stop)
+      engine[readyEvent] = null
       engine.onend = engine.onerror = engine.onresult = null
       try {
         engine.abort()
@@ -124,13 +130,15 @@ function nativeOnce(o: VoiceOptions, Constructor: Engine): Promise<string> {
       }
       done(tidyVoice(phrase))
     }
-    engine.onerror = ({ error }) =>
+    engine.onerror = ({ error }) => {
+      if (error === 'language-not-supported' || error === 'phrases-not-supported')
+        return done(undefined, new UnsupportedLocalPack())
       done(
         undefined,
         new Error(
           error === 'not-allowed' || error === 'service-not-allowed'
             ? tr(
-                'Microphone permission denied. You can still type.',
+                'Microphone blocked. Allow it for this site, then try again.',
                 '未获麦克风权限，可以直接输入文字。',
               )
             : error === 'audio-capture'
@@ -143,12 +151,31 @@ function nativeOnce(o: VoiceOptions, Constructor: Engine): Promise<string> {
                   ),
         ),
       )
+    }
     engine.onend = () => done()
-    o.status(tr('Listening · Tap ■ to finish', '正在听，说完可点 ■'))
-    timer = setTimeout(stop, 12000)
+    // Permission prompts are not part of the speaker's 12-second window.
+    // The recognition service can start before audio capture is ready.
+    engine[readyEvent] = () => {
+      if (ended || listening || stopping) return
+      listening = true
+      clearTimeout(timer)
+      timer = setTimeout(stop, 12_000)
+      o.status(tr('Listening · Tap ■ to finish', '正在听，说完可点 ■'))
+    }
+    timer = setTimeout(
+      () =>
+        done(
+          undefined,
+          new Error(tr('Microphone access timed out. Try again.', '启用麦克风超时，请重试。')),
+        ),
+      30_000,
+    )
+    o.status(tr('Waiting for microphone access…', '等待麦克风权限…'))
+    if (ended || stopping) return
     try {
       engine.start()
-    } catch {
+    } catch (e) {
+      if ((e as Error)?.name === 'NotSupportedError') return done(undefined, new UnsupportedLocalPack())
       done(
         undefined,
         new Error(tr('Microphone unavailable. Try typing.', '无法使用麦克风，请改用文字。')),
@@ -157,13 +184,8 @@ function nativeOnce(o: VoiceOptions, Constructor: Engine): Promise<string> {
   })
 }
 async function local(o: VoiceOptions) {
-  if (o.language !== 'zh-CN')
-    throw new Error(
-      tr(
-        'No on-device English pack. Try keyboard dictation or enable bilingual voice in Settings.',
-        '设备缺少英语语音包，可使用键盘听写。',
-      ),
-    )
+  if (o.language !== 'zh-CN' && !/^en(?:-|$)/i.test(o.language))
+    throw new Error(tr('Choose English or Mandarin for offline voice.', '离线语音请选择英语或普通话。'))
   if (
     !globalThis.isSecureContext ||
     !navigator.mediaDevices?.getUserMedia ||
@@ -171,11 +193,15 @@ async function local(o: VoiceOptions) {
   )
     throw new Error(
       tr(
-        'On-device dictation is unavailable. Try keyboard dictation.',
+        'This window can’t use a microphone. Open this link in Edge or Chrome.',
         '设备不支持本机听写，可使用键盘麦克风。',
       ),
     )
-  o.status(tr('Loading offline Mandarin…', '正在准备离线中文语音…'))
+  o.status(
+    o.language === 'zh-CN'
+      ? tr('Loading offline Mandarin…', '正在准备离线中文语音…')
+      : tr('Loading offline English…', '正在准备离线英语语音…'),
+  )
   const { dictate } = await import('./localSpeech.ts')
   o.signal.throwIfAborted()
   return dictate(o)
@@ -247,7 +273,16 @@ export async function listenOnce(
       value = await nativeOnce(o, Constructor)
     } catch (error) {
       capability.delete(Constructor)
-      throw error
+      // A browser can advertise an unavailable language or phrase pack.
+      // Never retry a denial, silence, cancellation or a stopped microphone.
+      if (!(error instanceof UnsupportedLocalPack) || o.signal.aborted || o.finish.aborted) throw error
+      capability.set(Constructor, {
+        lang: o.language,
+        available: false,
+        expires: performance.now() + 60_000,
+      })
+      o.partial?.('')
+      value = await fallback(o)
     }
   } else value = await fallback(o)
   o.signal.throwIfAborted()

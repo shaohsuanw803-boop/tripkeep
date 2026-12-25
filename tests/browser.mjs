@@ -1,5 +1,6 @@
 import { checkTram58, checkConfirmed58 } from './tram58.browser.mjs'
 import { checkMapSearch } from './mapSearch.browser.mjs'
+import { checkEnglishDestinations } from './englishDestination.browser.mjs'
 import { checkPlaceCache } from './placeCache.browser.mjs'
 import { checkPlacePages } from './placePage.browser.mjs'
 import { checkLivePlanner } from './livePlanner.browser.mjs'
@@ -51,6 +52,7 @@ try {
     proxy: { server: 'http://127.0.0.1:1', bypass: '127.0.0.1,localhost' },
   })
   await checkEnglish(browser, origin)
+  await checkEnglishDestinations(browser, origin)
   await checkLivePlanner(browser, origin)
   await checkMapSearch(browser, origin)
   await checkPlacePages(browser, origin)

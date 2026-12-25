@@ -1,6 +1,7 @@
 import { usePlaceViewer } from './PlaceViewer.tsx'
 import type { VenueKind } from './venueData.ts'
 import { localOnlyTerm } from './venueData.ts'
+import { catDestination, type MapPick } from './catDestination.ts'
 import { routeRequest } from './routeRequest.ts'
 import {
   PlaceHints,
@@ -37,6 +38,7 @@ import { plannerDraftText, plannerInput } from './plannerInput.ts'
 import type { PlaceCandidate } from './placeMatch.ts'
 import { TransportTabs, type TravelMode, type TransitView } from './RoadPreview.tsx'
 import { VoiceControl } from './VoiceControl.tsx'
+import { preparePlaceSearch } from './localPlaces.ts'
 import './planner-v2.css'
 import { PlaceIcon, placeName } from './FavoritePlaces.tsx'
 import { distinguishPlaces, landmarks, historyPoint, endpointLabels } from './places.ts'
@@ -126,7 +128,7 @@ export function Planner({
   onManagePlaces?: (label?: string) => void
   onResume?: (raw: string) => void
   editSignal?: number
-  mapPick?: { point: Point; index?: number }
+  mapPick?: MapPick
   startFirst?: boolean
   mixedSpeech?: boolean
   onMapChange?: (m: MapSearch) => void
@@ -178,6 +180,7 @@ export function Planner({
   // Restored trips, typed commands and focus changes never start a request.
   const routeAfterPick = useRef(false)
   const [pickedStart, setPickedStart] = useState<PlaceCandidate>()
+  const [numberStreet, setNumberStreet] = useState('')
   const [spokenFields, setSpokenFields] = useState([!!spokenRoute?.from, !!firstText])
   const { open: openPlace } = usePlaceViewer()
   const [venueKinds, setVenueKinds] = useState<VenueKind[]>()
@@ -254,6 +257,26 @@ export function Planner({
   }, [showing, hits])
   useLayoutEffect(() => {
     if (home && mapPick && !showing) {
+      if ('guide' in mapPick) {
+        const { guide } = mapPick
+        if (guide.mode) setMode(guide.mode)
+        let focus: number | undefined
+        if ('term' in guide) {
+          edit(1, guide.term, true)
+          if (guide.addNumber) setNumberStreet(guide.term)
+          focus = 1
+        } else {
+          const c = guide.candidate
+          select(1, c.point, c.favoriteId)
+          if (!points[0]) focus = 0
+        }
+        onMapHandled?.()
+        if (focus !== undefined) {
+          const next = focus
+          focusNext(next, 'term' in guide && guide.addNumber)
+        }
+        return
+      }
       const { point, index = focused } = mapPick
       const choice =
         index === focused &&
@@ -283,10 +306,42 @@ export function Planner({
     setBusy(false)
     setHits(null)
     setVenueKinds(undefined)
+    setNumberStreet('')
     setError('')
     if (!keepSelection) {
       setPickedStart(undefined)
     }
+  }
+  function focusNext(index: number, addNumber = false) {
+    requestAnimationFrame(() => {
+      const field = input.current[index]
+      if (!field || field.disabled) return
+      field.focus({ preventScroll: true })
+      if (addNumber) field.setSelectionRange(0, 0)
+    })
+  }
+  function dictateField(i: number, raw: string) {
+    // A spoken destination remains editable until a choice is confirmed.
+    const target = english && i === 1 ? catDestination(raw, favorites) : undefined
+    if (!target) return edit(i, raw, true)
+    if (target.mode) setMode(target.mode)
+    if ('term' in target) return edit(i, target.term, true)
+    const c = target.candidate
+    return edit(i, c.favoriteId ? savedLabel(c.label) : (c.street ?? c.point.name), true)
+  }
+  function typeInField(i: number, field: HTMLInputElement) {
+    // After choosing the street, typing just "241" is enough. Keep the
+    // cursor beside the digits even if the user also types the space.
+    const adding = i === 1 && !!numberStreet && field.value.endsWith(numberStreet)
+    if (adding) {
+      const prefix = field.value.slice(0, -numberStreet.length)
+      const number = prefix.trimEnd()
+      if (!number && prefix) field.setRangeText('', 0, prefix.length, 'start')
+      else if (/^\d+[a-z]?$/i.test(number) && prefix !== number + ' ')
+        field.setRangeText(' ', number.length, prefix.length, 'start')
+    }
+    edit(i, field.value)
+    if (adding) setNumberStreet(numberStreet)
   }
   function edit(i: number, value: string, spoken = false) {
     invalidate()
@@ -498,7 +553,7 @@ export function Planner({
     !busy &&
     !hits &&
     !!find &&
-    !spokenFields[focused] &&
+    // The suggestion index is local. Spoken fields still require explicit approval for online search.
     unresolved === focused &&
     (postcode ||
       (shortcut.kind === 'help' && localOnlyTerm(raw)) ||
@@ -507,6 +562,10 @@ export function Planner({
     () => originFor(points[1 - focused], focused, mapOrigin),
     [points, focused, mapOrigin],
   )
+  const numberPrompt =
+    focused === 1 && numberStreet && raw === numberStreet
+      ? tr('Enter a street number', '输入门牌号')
+      : undefined
   const hints = useSuggestions(
     !showing && !!contact && !demoMode,
     canSuggest ? raw : '',
@@ -514,6 +573,7 @@ export function Planner({
     favorites,
     recentPlaces,
     origin,
+    !!numberPrompt,
   )
   useEffect(() => {
     if (!draft || showing) return
@@ -1125,7 +1185,7 @@ export function Planner({
                           : undefined
                       }
                       aria-label={i ? tr('Destination', '终点') : tr('Start', '起点')}
-                      aria-description={points[i]?.detail}
+                      aria-description={(i === 1 && numberPrompt) || points[i]?.detail}
                       value={points[i] ? displayName(f) : f}
                       onFocus={(e) => {
                         if (focused !== i) invalidate()
@@ -1133,7 +1193,7 @@ export function Planner({
                         setChanging(true)
                         e.target.select()
                       }}
-                      onChange={(e) => edit(i, e.target.value)}
+                      onChange={(e) => typeInField(i, e.currentTarget)}
                       onKeyDown={(e) => {
                         if (hasHints && i === focused && hints.keyboard(e, chooseHint)) return
                         if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
@@ -1149,7 +1209,8 @@ export function Planner({
                       mixed={mixedSpeech}
                       waveform={!demoMode && !!contact && !!home}
                       hints={favorites.map((item) => item.label)}
-                      onText={(value) => edit(i, value, true)}
+                      onListening={preparePlaceSearch}
+                      onText={(value) => dictateField(i, value)}
                     />
                   </div>
                 )}
@@ -1180,6 +1241,7 @@ export function Planner({
         {hasHints && (
           <PlaceHints
             items={items}
+            prompt={numberPrompt}
             active={hints.active}
             origin={origin}
             select={chooseHint}
@@ -1277,15 +1339,22 @@ export function Planner({
               type="button"
               onClick={() => {
                 invalidate()
+                if (shortcut.choices[0]?.street) {
+                  edit(unresolved, shortcut.choices[0].street, true)
+                  focusNext(unresolved, true)
+                  return
+                }
                 if (monashOption)
                   return edit(unresolved, raw.replace(/莫\s*大/, '莫纳什大学'), spokenFields[unresolved])
                 input.current[unresolved]?.focus()
                 input.current[unresolved]?.select()
               }}
             >
-              {monashOption
-                ? tr('View Monash campuses', '查看莫纳什大学校区')
-                : tr('Edit request', '修改输入')}
+              {shortcut.choices[0]?.street
+                ? tr('Find an address on ', '查找街道地址 · ') + shortcut.choices[0].street
+                : monashOption
+                  ? tr('View Monash campuses', '查看莫纳什大学校区')
+                  : tr('Edit request', '修改输入')}
             </button>
           </div>
         )}

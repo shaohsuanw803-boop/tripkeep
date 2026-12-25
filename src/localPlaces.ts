@@ -36,6 +36,15 @@ function getIndex() {
   worker = current
   return current
 }
+// Use speaking time to prepare the same local directory the map uses.
+// No words, microphone data, or location are supplied to the worker.
+export function preparePlaceSearch() {
+  try {
+    getIndex()
+  } catch {
+    // A blocked worker must not interrupt dictation. Search can retry later.
+  }
+}
 function ask(body: object, done: (result: Reply) => void) {
   const id = ++serial
   try {

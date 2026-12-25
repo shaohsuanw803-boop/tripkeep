@@ -1,3 +1,4 @@
+import type { CatPick, MapPick } from './catDestination.ts'
 import { PlaceViewer } from './PlaceViewer.tsx'
 import { tr } from './language.ts'
 import { choicesWithEvidence } from './candidates.ts'
@@ -306,7 +307,7 @@ function App({
       })
     switchMode(!demoMode, demoMode ? undefined : (view ?? 'sample'))
   }
-  const [mapPick, setMapPick] = useState<{ point: Point; index?: number }>()
+  const [mapPick, setMapPick] = useState<MapPick>()
   const [searchMap, setSearchMap] = useState<MapSearch>()
   // Drawing a recommendation must not open, save or follow it.
   const [suggestion, setSuggestion] = useState<{
@@ -777,6 +778,15 @@ function App({
       setEditing(true)
       startEditing((v) => v + 1)
     }
+  }
+
+  function pickFromGuide(guide: CatPick) {
+    // Use the same mounted editor as a map tap. It owns the selected
+    // start, mode and any privacy flags associated with that start.
+    setEditing(true)
+    setMapExpanded(false)
+    setMapPick({ guide })
+    close()
   }
 
   function pickOnMap(point: Point, index?: number) {
@@ -1328,7 +1338,13 @@ function App({
 
         {page && (
           <Sheet key={page} page={page} close={close}>
-            {page === 'guide' && <Guide agent={agent} onRoute={prepareRoute} />}
+            {page === 'guide' && (
+              <Guide
+                agent={agent}
+                onRoute={prepareRoute}
+                onPick={home && !road && !replay && !searchMap?.result ? pickFromGuide : undefined}
+              />
+            )}
             {page === 'question' && selected && (
               <>
                 <AskTrip

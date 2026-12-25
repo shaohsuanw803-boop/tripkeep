@@ -11,6 +11,16 @@ test('street numbers survive the short label used for history and map pins', () 
   assert.equal(parsePoint('-37.871, 145.230')?.lon, 145.23)
   assert.equal(parsePoint('-33.200, 151.123'), undefined)
 })
+test('a chosen station stays distinct from the street and its numbered addresses', () => {
+  const market = { name: 'Queen Victoria Market', lat: -37.807, lon: 144.957 }
+  const station = { name: 'Flinders Street Station', lat: -37.818, lon: 144.967 }
+  const street = { ...station, name: 'Flinders Street' }
+  const address = { ...street, name: '241 Flinders Street' }
+  assert.deepEqual(endpointLabels(market, station), ['Queen Victoria Market', 'Flinders Street Station'])
+  assert.deepEqual(endpointLabels(station, address), ['Flinders Street Station', '241 Flinders Street'])
+  assert.equal(endpointLabels(market, street)[1], 'Flinders Street')
+  assert.equal(short(station.name), 'Flinders Street')
+})
 test('show next-day arrival by Melbourne date and warn when timetable legs conflict', () => {
   const j = demoResults()[0].journey
   assert.equal(overnight(j), false)

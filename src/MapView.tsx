@@ -18,7 +18,7 @@ import {
   Landmark,
 } from 'lucide-react'
 import type { Journey, Point } from './types.ts'
-import { landmarks, locationLabel } from './places.ts'
+import { endpointName, landmarks, locationLabel } from './places.ts'
 import { landmarkVenue } from './venueData.ts'
 import { demoMode } from './scope.ts'
 import { usePlaceViewer } from './PlaceViewer.tsx'
@@ -900,7 +900,7 @@ export default function MapView({
                   : { ...(orient ? { right: 22 } : { left: 22 }), maxWidth }),
               }}
             >
-              {(labels?.[i] ?? short(p.name)).replace(
+              {(labels?.[i] ?? endpointName(p.name)).replace(
                 'University of Melbourne',
                 w <= 360 ? 'Melbourne Uni' : 'University of Melbourne',
               )}

@@ -166,6 +166,7 @@ async function instrument(ctx) {
       start() {
         if (!this.local) throw Error('remote speech')
         window.voiceStarts++
+        this.onstart?.()
         const send = (transcript, isFinal) =>
           this.onresult?.({ results: [Object.assign([{ transcript }], { isFinal })], resultIndex: 0 })
         send('一段尚未说完的路线问题', false)
