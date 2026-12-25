@@ -15,6 +15,30 @@ const copy: [string, string][] = [
   ],
   ['在此 Windows 账户上记住维州密钥', 'Remember on this Windows account'],
   [
+    '仅本次运行有效。勾选上方选项，再点「重新验证」即可保存。',
+    'Session only. Tick Remember, then select Verify again to save.',
+  ],
+  [
+    '仅本次运行有效。检查文件夹权限和剩余空间，然后重试保存。',
+    'Session only. Check folder permissions and free space, then retry.',
+  ],
+  [
+    '仅本次运行有效。请使用自己的 Windows 账户，重新验证并保存。',
+    'Session only. Windows protection failed. Check your Windows account and retry.',
+  ],
+  [
+    '仅本次运行有效。另一个连接已保存在此账户中。请在原窗口核对。',
+    'Session only. Another connection is saved. Check the original window.',
+  ],
+  [
+    '仅本次运行有效。未能确认已保存的密钥，请重新验证并保存。',
+    'Session only. Couldn’t verify the saved copy. Tick Remember and try again.',
+  ],
+  [
+    '仅本次运行有效。未能保存密钥，请勾选上方选项并重新验证。',
+    'Session only. Saving failed. Tick Remember and try again.',
+  ],
+  [
     '已加密保存。断开连接将移除已保存的密钥。',
     'Saved with Windows protection. Disconnect to remove the saved token.',
   ],

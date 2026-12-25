@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
-import { Bus, TrainFront, TramFront, Star, History, MapPin, Landmark, CornerUpLeft } from 'lucide-react'
+import {
+  Info,
+  Bus,
+  TrainFront,
+  TramFront,
+  Star,
+  History,
+  MapPin,
+  Landmark,
+  CornerUpLeft,
+} from 'lucide-react'
 import { tr, displayName, savedLabel } from './language.ts'
 import { byProximity, distanceFrom, relativeTo, type SearchOrigin } from './searchOrigin.ts'
 import { publicSearchPlaces } from './placeNames.ts'
@@ -7,7 +17,9 @@ import { samePoint } from './shortcuts.ts'
 import type { Favorite } from './favorites.ts'
 import type { Point } from './types.ts'
 import type { MatchPlace, PlaceKind } from './placeCatalogue.ts'
-import { suggestPlaces } from './localPlaces.ts'
+import { publicBranch, suggestPlaces } from './localPlaces.ts'
+import { landmarkVenue } from './venueData.ts'
+import type { PublicVenue } from './venueFacts.ts'
 import { categories, type VenueKind } from './venueData.ts'
 import { venueLabel, venueIcon } from './venueSymbols.ts'
 import './suggestions.css'
@@ -166,6 +178,9 @@ export function useSuggestions(
     )
     // Named categories like "beach" refer to actual destinations, not bus
     // stops on Beach Road. A full station name still selects the station.
+    // A stop sign such as Melbourne Zoo/Royal Park must not disappear
+    // just because the last word also matches a place category.
+    if (grouped && /[/#]/u.test(query)) exact.forEach((m) => add(makeHint(m)))
     if (grouped) {
       venues.forEach((m) => add(makeHint(m)))
       if (venues.length && !venues.some((m) => m.corrected)) return list
@@ -229,9 +244,11 @@ export function PlaceHints({
   active,
   select,
   showGroup,
+  details,
 }: {
   items: Hint[]
   showGroup?: () => void
+  details: (h: Hint) => void
   origin: SearchOrigin
   active: number
   select: (h: Hint) => void
@@ -261,30 +278,78 @@ export function PlaceHints({
         {items.map((h, i) => {
           const Icon = h.venue ? venueIcon(h.venue) : icons[h.kind]
           return (
-            <button
-              role="option"
-              id={'hint-' + i}
-              aria-selected={active === i}
-              type="button"
-              tabIndex={-1}
+            <div
+              className={'hintLine' + (h.venue ? ' hasProfile' : '')}
+              role="presentation"
               key={h.kind + '-' + h.point.lat + '-' + h.point.lon + '-' + i}
-              className="instantPlace"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => select(h)}
             >
-              <span className={'instantIcon ' + (h.venue ? categories[h.venue][2] : h.kind)}>
-                <Icon size={17} aria-hidden />
-              </span>
-              <span className="instantText">
-                <strong>{h.title}</strong>
-                <small>{h.detail}</small>
-              </span>
-              <Distance point={h.point} origin={origin} />
-              <CornerUpLeft size={15} aria-hidden />
-            </button>
+              <button
+                role="option"
+                id={'hint-' + i}
+                aria-selected={active === i}
+                type="button"
+                tabIndex={-1}
+                className="instantPlace"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => select(h)}
+              >
+                <span className={'instantIcon ' + (h.venue ? categories[h.venue][2] : h.kind)}>
+                  <Icon size={17} aria-hidden />
+                </span>
+                <span className="instantText">
+                  <strong>{h.title}</strong>
+                  <small>{h.detail}</small>
+                </span>
+                <Distance point={h.point} origin={origin} />
+                {!h.venue && <CornerUpLeft size={15} aria-hidden />}
+              </button>
+              {h.venue ? (
+                <InfoButton hint={h} onShow={() => details(h)} />
+              ) : (
+                ['recent', 'saved', 'landmark'].includes(h.kind) && (
+                  <PublicInfo point={h.point} show={(point, venue) => details({ ...h, point, venue })} />
+                )
+              )}
+            </div>
           )
         })}
       </div>
     </section>
+  )
+}
+
+export function PublicInfo({ point, show }: { point: Point; show: (p: Point, k: VenueKind) => void }) {
+  const [matched, setMatch] = useState<PublicVenue>()
+  const { lat, lon, name } = point
+  const known = landmarkVenue(point)
+  useEffect(() => {
+    if (landmarkVenue({ lat, lon, name }) || name.endsWith(' Station')) return
+    return publicBranch({ lat, lon, name }, setMatch)
+  }, [lat, lon, name])
+  // A previous result must not be actionable even for a single render.
+  const v =
+    known ??
+    (matched && matched.point.lat === lat && matched.point.lon === lon && matched.point.name === name
+      ? matched
+      : undefined)
+  if (!v) return null
+  return <InfoButton hint={v} onShow={() => show(v.point, v.kind)} />
+}
+
+export function InfoButton({ hint, onShow }: { hint: Pick<Hint, 'point'>; onShow: () => void }) {
+  const label =
+    tr('About ', '查看详情 ') + [hint.point.name, hint.point.detail].filter(Boolean).join(' · ')
+  return (
+    <button
+      className="aboutBranch"
+      type="button"
+      aria-haspopup="dialog"
+      aria-label={label}
+      title={label}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onShow}
+    >
+      <Info aria-hidden size={19} strokeWidth={1.85} />
+    </button>
   )
 }

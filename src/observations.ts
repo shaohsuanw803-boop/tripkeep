@@ -32,7 +32,7 @@ export function eventLabel(j: Journey, c: Observation) {
   return (
     event +
     (delta < 0 ? tr(' early by ', '提前 ') : tr(' delayed by ', '晚点 ')) +
-    Math.round(Math.abs(delta) / MINUTE) +
+    Math.trunc(Math.abs(delta) / MINUTE) +
     tr(' min', ' 分钟')
   )
 }
@@ -45,12 +45,18 @@ export function preserveEvidence(j: Journey, previous: Change[], incoming: Chang
     // Source timestamps and HTTP receipt timestamps are not interchangeable.
     // A fresh closure from the other source cannot be cleared by a cached estimate.
     const next = byIndex.get(prior.index)
+    if (!isFresh(prior, now)) continue
+    if (prior.origin === 'victoria' && next?.origin === 'victoria') {
+      // A slower manual response may finish after the next foreground poll.
+      if (prior.checkedAt >= next.checkedAt) byIndex.set(prior.index, prior)
+      continue
+    }
+    if (prior.origin === next?.origin || next?.status === 'cancelled' || next?.status === 'skipped')
+      continue
     if (
-      prior.origin !== next?.origin &&
-      isFresh(prior, now) &&
-      (prior.status === 'cancelled' || prior.status === 'skipped') &&
-      next?.status !== 'cancelled' &&
-      next?.status !== 'skipped'
+      prior.status === 'cancelled' ||
+      prior.status === 'skipped' ||
+      (prior.origin === 'victoria' && prior.status === 'updated' && next?.status === 'updated')
     )
       byIndex.set(prior.index, prior)
   }
@@ -65,6 +71,16 @@ export function preserveEvidence(j: Journey, previous: Change[], incoming: Chang
       continue
     const next = byIndex.get(prior.index)
     if (next && isFresh(next, now) && (next.status === 'cancelled' || next.status === 'skipped'))
+      continue
+    // The planner records HTTP receipt time. A verified feed can be stamped
+    // several seconds earlier even though it is the first direct observation.
+    if (
+      prior.origin !== 'victoria' &&
+      observed.status === 'updated' &&
+      next?.origin === 'victoria' &&
+      next.status === 'updated' &&
+      isFresh(next, now)
+    )
       continue
     if (
       next &&

@@ -2,7 +2,7 @@ import { isProvider, isQwenProvider, type Provider } from '../src/cloudContract.
 import { providerIssue, retrySeconds } from './providerErrors.ts'
 import { cloudConfig, infer } from './intent.ts'
 import { createVictoria } from './victoria.ts'
-import type { VictoriaStore } from './victoriaStore.ts'
+import { victoriaSession, type VictoriaSaveIssue, type VictoriaStore } from './victoriaStore.ts'
 import type { Change } from '../src/types.ts'
 
 type Watch = ((body: unknown, signal: AbortSignal) => Promise<Change[]>) &
@@ -58,11 +58,14 @@ export function newConnections(
   let watch = initialWatch
   let remembered = false
   let unreadable = false
+  let account: ReturnType<typeof victoriaSession> | undefined
+  let saveIssue: VictoriaSaveIssue | undefined
   if (store && !fixedWatch) {
     try {
       const saved = store.read()
       if (saved) {
         watch = createVictoria(saved, send)
+        account = victoriaSession(store, saved)
         remembered = true
       }
     } catch {
@@ -77,6 +80,10 @@ export function newConnections(
   let recent:
     | { service: Provider; source: Issue['source']; status: number; code?: string; until: number }
     | undefined
+  const storageState = () => ({
+    victoriaSaveSession: remembered || unreadable ? undefined : account?.revision,
+    victoriaSaveIssue: saveIssue,
+  })
   const state = () => ({
     setupVersion: 2,
     qianwenPlatform: true,
@@ -89,7 +96,12 @@ export function newConnections(
     fixedAI: !!fixedModel,
     fixedVictoria: !!fixedWatch,
     ...(store && !fixedWatch
-      ? { canRememberVictoria: true, rememberedVictoria: remembered, unreadableVictoria: unreadable }
+      ? {
+          canRememberVictoria: true,
+          rememberedVictoria: remembered,
+          unreadableVictoria: unreadable,
+          ...storageState(),
+        }
       : {}),
   })
   return {
@@ -112,14 +124,21 @@ export function newConnections(
         return problem(400, 'invalid')
       const connecting = action === 'connect'
       const remember = Object.hasOwn(input, 'remember')
+      const retrySave = remember && action === 'check'
+      const saveSession = (input as Record<string, unknown>).saveSession
       if (
         remember &&
-        (!vic || !connecting || !store || (input as Record<string, unknown>).remember !== true)
+        (!vic ||
+          (!connecting && !retrySave) ||
+          !store ||
+          fixedWatch ||
+          (input as Record<string, unknown>).remember !== true)
       )
         return problem(400, 'invalid')
       if (
-        Object.keys(input).length !== (connecting ? (remember ? 4 : 3) : 2) ||
-        (!connecting && key !== undefined)
+        Object.keys(input).length !== (remember ? 4 : connecting ? 3 : 2) ||
+        (!connecting && Object.hasOwn(input, 'key')) ||
+        (retrySave && (typeof saveSession !== 'string' || !saveSession))
       )
         return problem(400, 'invalid')
       if (
@@ -142,16 +161,18 @@ export function newConnections(
       if (busy.has(scope)) return problem(409, 'busy')
       if (action !== 'check' && (vic ? fixedWatch : fixedModel)) return problem(409, 'locked')
       if (!connecting && (vic ? !watch : config?.provider !== service)) return problem(409, 'missing')
+      if (retrySave && (remembered || unreadable || !account || saveSession !== account.revision))
+        return problem(409, 'locked')
       if (action === 'disconnect') {
         if (vic) {
-          if (remembered) {
-            try {
-              store!.forget()
-              remembered = false
-            } catch {
-              return problem(500, 'storage')
-            }
+          try {
+            account?.forget(remembered)
+          } catch {
+            return problem(500, 'storage')
           }
+          account = undefined
+          saveIssue = undefined
+          remembered = false
           watch = undefined
         } else {
           config = undefined
@@ -197,20 +218,21 @@ export function newConnections(
           limit.throwIfAborted()
           if (connecting) {
             watch = candidate
-            if (remember && store) {
-              try {
-                store.save(String(key))
-                remembered = true
-                unreadable = false
-              } catch {
-                // Verification succeeded. Never fall back to writing plaintext.
-                remembered = false
-              }
-            }
+            account = store ? victoriaSession(store, String(key)) : undefined
+          }
+          if (account && (remember || remembered)) {
+            // A check without opt-in may confirm an existing save but never writes.
+            saveIssue = remember ? account.save() : account.verify()
+            remembered = !saveIssue
+            if (remembered) unreadable = false
           }
           return {
             status: 200,
-            body: { ...report, ms: Date.now() - start, ...(store ? { remembered } : {}) },
+            body: {
+              ...report,
+              ms: Date.now() - start,
+              ...(store ? { remembered, ...storageState() } : {}),
+            },
           }
         }
         const candidate = connecting

@@ -1,3 +1,4 @@
+import { guideTerms } from './guideLookup.ts'
 // Each group has a short English and Chinese label, a map symbol and search aliases.
 export const categories = {
   beach: ['Beach', '海滩', 'coast', 'beaches,sandy beach,beach near me,海边,沙滩,海岸'],
@@ -89,6 +90,26 @@ export function describeVenue([name, lat, lon, kind, suburb, address]: Venue) {
   const detail = [address, suburb].filter(Boolean).join(', ')
   return { name, lat, lon, ...(detail ? { detail } : {}) }
 }
+// Two original map shortcuts predate the OSM directory. Link only the
+// known public pins to their catalogue records, never a nearby private pin.
+export function landmarkVenue(p: { name: string; lat: number; lon: number }) {
+  const curated: [string, number, number, Venue][] = [
+    [
+      'Melbourne Museum',
+      -37.8033,
+      144.9717,
+      ['Melbourne Museum', -37.80323, 144.97235, 'museum', 'Carlton', '11 Nicholson Street'],
+    ],
+    [
+      'State Library Victoria',
+      -37.809806,
+      144.965,
+      ['State Library Victoria', -37.80977, 144.96554, 'library', 'Melbourne', '328 Swanston Street'],
+    ],
+  ]
+  const row = curated.find(([name, lat, lon]) => p.name === name && p.lat === lat && p.lon === lon)?.[3]
+  if (row) return { kind: row[3], point: describeVenue(row) }
+}
 export function hasKind(value: unknown): value is VenueKind {
   return typeof value === 'string' && Object.hasOwn(categories, value)
 }
@@ -104,6 +125,7 @@ const localTerms = new Set(
 export function localOnlyTerm(raw: string) {
   const term = raw.trim().normalize('NFKC')
   if (!term || term.length > 96) return false
+  if (guideTerms.has(term.toLowerCase())) return true
   if (localTerms.has(term.replace(/^附近的?/u, ''))) return true
   if (/^(?:7\/11|(?:nearby )?[\p{L} '-]{2,48} (?:near me|nearby|around me))$/iu.test(term)) return true
   return /^[\p{L}\p{N} .’'-]+(?:\/|&)[\p{L}\p{N} .’'-]+(?: *#\w+)?$/u.test(term)

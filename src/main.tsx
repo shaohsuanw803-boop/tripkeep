@@ -1,3 +1,4 @@
+import { PlaceViewer } from './PlaceViewer.tsx'
 import { tr } from './language.ts'
 import { choicesWithEvidence } from './candidates.ts'
 import { time } from './utils.ts'
@@ -348,7 +349,6 @@ function App({
   const session = usePace(message, failure, close)
   const { pace: currentPace, measuring, allowed, resetPace } = session
   const seen = useRef(new Set<string>())
-  const { refreshNow, busy, cancel } = useRefresh(j, online, !!contact, sync, message, failure)
   const timer = useRef<number | undefined>(undefined)
   const scroll = useRef<HTMLDivElement>(null)
   const dragStart = useRef<number | undefined>(undefined)
@@ -369,7 +369,15 @@ function App({
     meta = home ? undefined : lib.meta[j.id]
   const features = useFeatures(!demo && online && (page === 'settings' || active || !!ai || mixedSpeech))
   const useMixed = !demo && online && mixedSpeech && features.speech === 'qianwen-cn'
-  const monitor = useRealtime(j, !demo && features.victoria && active && !road, visible, online, sync)
+  const { refreshNow, busy, cancel } = useRefresh(
+    j,
+    online,
+    !!contact,
+    sync,
+    message,
+    failure,
+    !demo && active && features.victoria && !road && visible,
+  )
   useEffect(() => {
     if (!active || page || road) speech.stop()
   }, [active, page, road, j.id])
@@ -385,6 +393,15 @@ function App({
   const changes =
     playback?.changes ??
     withUpdates({ journey: j, changes: demo ? demoChanges(j, 'normal') : [] }).changes
+  const monitor = useRealtime(
+    j,
+    !demo && features.victoria && active && !road,
+    visible,
+    online,
+    sync,
+    changes,
+    now,
+  )
   const first = changes[0]
   const scenario: Scenario =
     first?.status === 'cancelled'
@@ -948,557 +965,569 @@ function App({
   }
   const inResults = !!suggestion && (page === 'results' || page === 'search' || page === 'repeat')
   return (
-    <div
-      className={
-        'app ' +
-        (mapExpanded ? 'expanded ' : '') +
-        (home ? 'home ' : '') +
-        (road ? 'showRoad ' : '') +
-        (landing ? 'landing ' : '') +
-        (demo ? 'demoMode' : '')
-      }
+    <PlaceViewer
+      mixed={useMixed}
+      library={{
+        favorites,
+        save: async (label, p) => {
+          await commit(store.saveFavorite(label, p))
+        },
+      }}
     >
-      <main>
-        <div className="mapRegion">
-          {!inResults && (
-            <MapControls
-              landing={landing}
-              online={online}
-              demo={demo}
-              sandbox={!demo && !contact}
-              editing={home && !landing && !road && !searchMap?.result}
-              liveAvailable={!!contact}
-              demoTime={time(now)}
-              hasTrips={hasEntries && !page}
-              road={!!road}
-              onGuide={() => setPage('guide')}
-              onBack={road ? () => leaveRoad() : backToMap}
-              onSearch={startSearch}
-              history={() => setPage('history')}
-              menu={() => setPage('menu')}
-            />
-          )}
-          <MapView
-            onReference={setSearchOrigin}
-            journey={road ? undefined : suggestion ? suggestion.journey : selected}
-            road={road?.result}
-            labels={home || road || suggestion ? undefined : [fromLabel, toLabel]}
-            focus={road || suggestion ? undefined : focus}
-            locate={message}
-            search={previewMap ?? suggestion?.pins ?? (home ? searchMap : undefined)}
-            landing={landing && !suggestion}
-            previewOnly={demo || !contact}
-            expanded={mapExpanded}
-            unfocus={() => setFocus(undefined)}
-            onPick={pickOnMap}
-          />
-          {inResults && (suggestion?.journey || demo) && (
-            <div className={'recommendationPin' + (demo ? ' demoEntry' : '')}>
-              {demo ? tr('Demo · ', '演示 · ') : ''}
-              {suggestion?.journey
-                ? time(suggestion.journey.legs[0].start) +
-                  tr(' · Suggested ', ' 出发 · 推荐') +
-                  serviceName(suggestion.journey)
-                : tr('No suggested routes', '暂无推荐路线')}
-            </div>
-          )}
-          {landing && (
-            <div className="mapSignature">
-              <img src="/mark.svg" width="21" height="21" alt="" />
-              Tripkeep
-            </div>
-          )}
-          {landing && (warning || lostPreview) && (
-            <p className="mapWarning" role="status">
-              {tr(
-                'Storage unavailable. This route won’t be restored after closing.',
-                '无法使用本机存储，关闭后无法恢复路线。',
-              )}
-            </p>
-          )}
-          {landing && !page && latest && !latest.dismissed && (
-            <ResumeLookup
-              row={latest}
-              now={tick}
-              open={() => void openLookup(latest)}
-              hide={() => void commit(store.hideLookup(latest.id)).catch(failure)}
-            />
-          )}
-          {landing && !page && !latest && past[0] && (
-            <ResumeTrip
-              item={past[0]}
-              ambiguous={ambiguous}
-              now={now}
-              open={() => openHistory(past[0].journey)}
-              history={() => setPage('history')}
-            />
-          )}
-        </div>
-        {!landing && (
-          <aside>
-            <button
-              className="handle"
-              onPointerDown={(e) => {
-                ignoreClick.current = false
-                dragStart.current = e.clientY
-                e.currentTarget.setPointerCapture(e.pointerId)
-              }}
-              onPointerCancel={() => {
-                dragStart.current = undefined
-              }}
-              onPointerUp={(e) => {
-                if (dragStart.current === undefined) return
-                const dy = e.clientY - dragStart.current
-                dragStart.current = undefined
-                if (Math.abs(dy) < 18) return
-                ignoreClick.current = true
-                if (dy < 0) setFocus(undefined)
-                setMapExpanded(dy > 0)
-              }}
-              aria-label={
-                mapExpanded
-                  ? road
-                    ? tr('Expand route', '展开路线')
-                    : home
-                      ? tr('Expand search', '展开查询')
-                      : tr('Back to trip', '返回行程')
-                  : tr('Expand map', '展开地图')
-              }
-              onClick={(event) => {
-                if (event.detail && ignoreClick.current) {
-                  ignoreClick.current = false
-                  return
-                }
-                if (mapExpanded) setFocus(undefined)
-                setMapExpanded((v) => !v)
-              }}
-            >
-              {mapExpanded && (!home || road) ? (
-                <span className="backToSteps">
-                  <ChevronUp size={16} />
-                  {road ? tr('Expand route', '展开路线') : tr('Back to trip', '返回行程')}
-                </span>
-              ) : (
-                <i />
-              )}
-            </button>
-            {road ? (
-              <RoadSummary
-                road={road}
+      <div
+        className={
+          'app ' +
+          (mapExpanded ? 'expanded ' : '') +
+          (home ? 'home ' : '') +
+          (road ? 'showRoad ' : '') +
+          (landing ? 'landing ' : '') +
+          (demo ? 'demoMode' : '')
+        }
+      >
+        <main>
+          <div className="mapRegion">
+            {!inResults && (
+              <MapControls
+                landing={landing}
+                online={online}
                 demo={demo}
-                hasOriginal={!!selected}
-                onBack={() => leaveRoad()}
-                onTransit={() => leaveRoad(true)}
-                onRoad={(m) => previewRoad(road.from, road.to, m, road.transit)}
+                sandbox={!demo && !contact}
+                editing={home && !landing && !road && !searchMap?.result}
+                liveAvailable={!!contact}
+                demoTime={time(now)}
+                hasTrips={hasEntries && !page}
+                road={!!road}
+                onGuide={() => setPage('guide')}
+                onBack={road ? () => leaveRoad() : backToMap}
+                onSearch={startSearch}
+                history={() => setPage('history')}
+                menu={() => setPage('menu')}
               />
-            ) : home ? (
-              <>
-                {mapExpanded && (
-                  <button className="homeExpand" onClick={() => setMapExpanded(false)}>
-                    <Search size={17} />
-                    {tr('Keep planning', '继续查路线')}
-                  </button>
+            )}
+            <MapView
+              onReference={setSearchOrigin}
+              journey={road ? undefined : suggestion ? suggestion.journey : selected}
+              road={road?.result}
+              labels={home || road || suggestion ? undefined : [fromLabel, toLabel]}
+              focus={road || suggestion ? undefined : focus}
+              locate={message}
+              search={previewMap ?? suggestion?.pins ?? (home ? searchMap : undefined)}
+              landing={landing && !suggestion}
+              previewOnly={demo || !contact}
+              expanded={mapExpanded}
+              unfocus={() => setFocus(undefined)}
+              onPick={pickOnMap}
+            />
+            {inResults && (suggestion?.journey || demo) && (
+              <div className={'recommendationPin' + (demo ? ' demoEntry' : '')}>
+                {demo ? tr('Demo · ', '演示 · ') : ''}
+                {suggestion?.journey
+                  ? time(suggestion.journey.legs[0].start) +
+                    tr(' · Suggested ', ' 出发 · 推荐') +
+                    serviceName(suggestion.journey)
+                  : tr('No suggested routes', '暂无推荐路线')}
+              </div>
+            )}
+            {landing && (
+              <div className="mapSignature">
+                <img src="/mark.svg" width="21" height="21" alt="" />
+                Tripkeep
+              </div>
+            )}
+            {landing && (warning || lostPreview) && (
+              <p className="mapWarning" role="status">
+                {tr(
+                  'Storage unavailable. This route won’t be restored after closing.',
+                  '无法使用本机存储，关闭后无法恢复路线。',
                 )}
-                <div className="plannerScroll">
-                  {warning && (
-                    <p className="notice">
-                      {tr(
-                        'Browser storage unavailable. You may lose this route on closing.',
-                        '浏览器存储不可用，无法保证重开后恢复。',
-                      )}
-                    </p>
+              </p>
+            )}
+            {landing && !page && latest && !latest.dismissed && (
+              <ResumeLookup
+                row={latest}
+                now={tick}
+                open={() => void openLookup(latest)}
+                hide={() => void commit(store.hideLookup(latest.id)).catch(failure)}
+              />
+            )}
+            {landing && !page && !latest && past[0] && (
+              <ResumeTrip
+                item={past[0]}
+                ambiguous={ambiguous}
+                now={now}
+                open={() => openHistory(past[0].journey)}
+                history={() => setPage('history')}
+              />
+            )}
+          </div>
+          {!landing && (
+            <aside>
+              <button
+                className="handle"
+                onPointerDown={(e) => {
+                  ignoreClick.current = false
+                  dragStart.current = e.clientY
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                }}
+                onPointerCancel={() => {
+                  dragStart.current = undefined
+                }}
+                onPointerUp={(e) => {
+                  if (dragStart.current === undefined) return
+                  const dy = e.clientY - dragStart.current
+                  dragStart.current = undefined
+                  if (Math.abs(dy) < 18) return
+                  ignoreClick.current = true
+                  if (dy < 0) setFocus(undefined)
+                  setMapExpanded(dy > 0)
+                }}
+                aria-label={
+                  mapExpanded
+                    ? road
+                      ? tr('Expand route', '展开路线')
+                      : home
+                        ? tr('Expand search', '展开查询')
+                        : tr('Back to trip', '返回行程')
+                    : tr('Expand map', '展开地图')
+                }
+                onClick={(event) => {
+                  if (event.detail && ignoreClick.current) {
+                    ignoreClick.current = false
+                    return
+                  }
+                  if (mapExpanded) setFocus(undefined)
+                  setMapExpanded((v) => !v)
+                }}
+              >
+                {mapExpanded && (!home || road) ? (
+                  <span className="backToSteps">
+                    <ChevronUp size={16} />
+                    {road ? tr('Expand route', '展开路线') : tr('Back to trip', '返回行程')}
+                  </span>
+                ) : (
+                  <i />
+                )}
+              </button>
+              {road ? (
+                <RoadSummary
+                  road={road}
+                  demo={demo}
+                  hasOriginal={!!selected}
+                  onBack={() => leaveRoad()}
+                  onTransit={() => leaveRoad(true)}
+                  onRoad={(m) => previewRoad(road.from, road.to, m, road.transit)}
+                />
+              ) : home ? (
+                <>
+                  {mapExpanded && (
+                    <button className="homeExpand" onClick={() => setMapExpanded(false)}>
+                      <Search size={17} />
+                      {tr('Keep planning', '继续查路线')}
+                    </button>
                   )}
-                  <Planner
-                    key={replay?.row.id ?? 'lookup' + guideRevision}
-                    capture={capture}
-                    recentPlaces={places}
-                    restoredLookup={replay?.row}
-                    pendingQuestion={replay?.question}
-                    recentIds={lib.recentEnabled ? lib.recentIds : undefined}
-                    onConfirmFavorite={confirmFavorite}
-                    onAsk={selected || hasEntries ? askAboutTrip : undefined}
-                    onRoad={previewRoad}
-                    transitSwitch={transitSwitch}
-                    mapOrigin={searchOrigin}
-                    home
-                    startFirst={livePlanner && !editSignal && !mapPick}
-                    utterance={guideText}
-                    draft={newDraft}
-                    history={past}
-                    editSignal={editSignal}
-                    online={online}
-                    mapPick={mapPick}
-                    mixedSpeech={useMixed}
-                    onMapChange={setSearchMap}
-                    onPreview={setSuggestion}
-                    onMapHandled={() => setMapPick(undefined)}
-                    initial={replay ? 'results' : 'search'}
-                    choices={replay?.draft.routes ?? (demo ? options : [])}
-                    directBatch={replay?.draft.directBatch ?? false}
-                    onDemo={() => enterDemo()}
-                    favorites={favorites}
-                    onManagePlaces={home ? showFavorites : undefined}
-                    onResume={hasEntries ? resumeLatest : undefined}
-                    onPick={pick}
-                    current={replay?.draft.preference ?? pref}
-                    saved={lib.preference}
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="searchWrap">
-                  <button
-                    className="tripAddress"
-                    onClick={() =>
-                      setPage(options.length ? 'results' : severity === 'ended' ? 'repeat' : 'search')
-                    }
-                    aria-label={
-                      options.length
-                        ? tr('Back to results', '返回查询结果')
-                        : severity === 'ended'
-                          ? tr('Plan again', '重新查路')
+                  <div className="plannerScroll">
+                    {warning && (
+                      <p className="notice">
+                        {tr(
+                          'Browser storage unavailable. You may lose this route on closing.',
+                          '浏览器存储不可用，无法保证重开后恢复。',
+                        )}
+                      </p>
+                    )}
+                    <Planner
+                      key={replay?.row.id ?? 'lookup' + guideRevision}
+                      capture={capture}
+                      recentPlaces={places}
+                      restoredLookup={replay?.row}
+                      pendingQuestion={replay?.question}
+                      recentIds={lib.recentEnabled ? lib.recentIds : undefined}
+                      onConfirmFavorite={confirmFavorite}
+                      onAsk={selected || hasEntries ? askAboutTrip : undefined}
+                      onRoad={previewRoad}
+                      transitSwitch={transitSwitch}
+                      mapOrigin={searchOrigin}
+                      home
+                      startFirst={livePlanner && !editSignal && !mapPick}
+                      utterance={guideText}
+                      draft={newDraft}
+                      history={past}
+                      editSignal={editSignal}
+                      online={online}
+                      mapPick={mapPick}
+                      mixedSpeech={useMixed}
+                      onMapChange={setSearchMap}
+                      onPreview={setSuggestion}
+                      onMapHandled={() => setMapPick(undefined)}
+                      initial={replay ? 'results' : 'search'}
+                      choices={replay?.draft.routes ?? (demo ? options : [])}
+                      directBatch={replay?.draft.directBatch ?? false}
+                      onDemo={() => enterDemo()}
+                      favorites={favorites}
+                      onManagePlaces={home ? showFavorites : undefined}
+                      onResume={hasEntries ? resumeLatest : undefined}
+                      onPick={pick}
+                      current={replay?.draft.preference ?? pref}
+                      saved={lib.preference}
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="searchWrap">
+                    <button
+                      className="tripAddress"
+                      onClick={() =>
+                        setPage(options.length ? 'results' : severity === 'ended' ? 'repeat' : 'search')
+                      }
+                      aria-label={
+                        options.length
+                          ? tr('Back to results', '返回查询结果')
+                          : severity === 'ended'
+                            ? tr('Plan again', '重新查路')
+                            : tr('Edit route', '编辑路线')
+                      }
+                      title={
+                        options.length
+                          ? tr('Back to results', '返回查询结果')
                           : tr('Edit route', '编辑路线')
-                    }
-                    title={
-                      options.length
-                        ? tr('Back to results', '返回查询结果')
-                        : tr('Edit route', '编辑路线')
-                    }
-                    aria-description={fromLabel + tr(' to ', ' 到 ') + toLabel}
-                  >
-                    {options.length > 0 && <ChevronLeft className="returnResults" size={18} />}
-                    <span title={fromLabel}>{fromLabel}</span>
-                    <ArrowRight size={15} />
-                    <span title={toLabel}>{toLabel}</span>
-                    {!options.length && <Search size={16} />}
-                  </button>
-                  <button
-                    type="button"
-                    className="askThis"
-                    aria-label={tr('Ask about this trip', '问这趟')}
-                    aria-haspopup="dialog"
-                    title={tr('Ask Tripkeep about this service', '问小途这趟车')}
-                    onClick={() => askAboutTrip('')}
-                  >
-                    <CatAvatar size={29} />
-                    <span>{tr('Ask', '问这趟')}</span>
-                  </button>
-                </div>
-                <div className="scroll" ref={scroll}>
-                  {warning && (
-                    <p className="notice">
-                      {tr(
-                        'Browser storage unavailable. You may lose this route on closing.',
-                        '浏览器存储不可用，无法保证重开后恢复。',
-                      )}
-                    </p>
-                  )}
-                  <Itinerary
-                    key={j.id}
-                    j={j}
-                    changes={changes}
-                    now={now}
-                    pace={currentPace}
-                    showPace={() => {
-                      setAsk(false)
-                      seen.current.add(j.id)
-                      setPage('pace')
-                    }}
-                    measuring={measuring}
-                    onFocus={(p) => {
-                      setFocus({ ...p })
-                      setMapExpanded(true)
-                    }}
-                    risk={assessment}
-                    lookup={lookup}
-                    active={active}
-                    checking={page === 'question'}
-                    monitor={playback ? tr('Demo trip', '演示行程') : monitor}
-                    waiting={
-                      <>
-                        {replaced && (
-                          <div className="originalLink">
-                            <button
-                              type="button"
-                              className="backToPlan"
-                              onClick={() => void openHistory(replaced)}
-                            >
-                              <ChevronLeft size={16} />
-                              {tr('Original trip', '返回原行程')}
-                            </button>
-                            {followed === replaced.id && (
-                              <span>
-                                {tr('Alerts are still on the original trip.', '提醒仍在原行程')}
-                              </span>
-                            )}
-                          </div>
+                      }
+                      aria-description={fromLabel + tr(' to ', ' 到 ') + toLabel}
+                    >
+                      {options.length > 0 && <ChevronLeft className="returnResults" size={18} />}
+                      <span title={fromLabel}>{fromLabel}</span>
+                      <ArrowRight size={15} />
+                      <span title={toLabel}>{toLabel}</span>
+                      {!options.length && <Search size={16} />}
+                    </button>
+                    <button
+                      type="button"
+                      className="askThis"
+                      aria-label={tr('Ask about this trip', '问这趟')}
+                      aria-haspopup="dialog"
+                      title={tr('Ask Tripkeep about this service', '问小途这趟车')}
+                      onClick={() => askAboutTrip('')}
+                    >
+                      <CatAvatar size={29} />
+                      <span>{tr('Ask', '问这趟')}</span>
+                    </button>
+                  </div>
+                  <div className="scroll" ref={scroll}>
+                    {warning && (
+                      <p className="notice">
+                        {tr(
+                          'Browser storage unavailable. You may lose this route on closing.',
+                          '浏览器存储不可用，无法保证重开后恢复。',
                         )}
-                        {active && visible && !road && !page && (demo || (!!contact && online)) && (
-                          <WaitHint
-                            key={j.id}
-                            j={j}
-                            changes={changes}
-                            now={now}
-                            onCheck={(i) =>
-                              askAboutTrip(
-                                tr('Still waiting for ', '我还在等 ') + lineLabel(j.legs[i]),
-                                i,
-                              )
+                      </p>
+                    )}
+                    <Itinerary
+                      key={j.id}
+                      j={j}
+                      changes={changes}
+                      now={now}
+                      pace={currentPace}
+                      showPace={() => {
+                        setAsk(false)
+                        seen.current.add(j.id)
+                        setPage('pace')
+                      }}
+                      measuring={measuring}
+                      onFocus={(p) => {
+                        setFocus({ ...p })
+                        setMapExpanded(true)
+                      }}
+                      risk={assessment}
+                      lookup={lookup}
+                      active={active}
+                      checking={page === 'question'}
+                      monitor={playback ? tr('Demo trip', '演示行程') : monitor}
+                      waiting={
+                        <>
+                          {replaced && (
+                            <div className="originalLink">
+                              <button
+                                type="button"
+                                className="backToPlan"
+                                onClick={() => void openHistory(replaced)}
+                              >
+                                <ChevronLeft size={16} />
+                                {tr('Original trip', '返回原行程')}
+                              </button>
+                              {followed === replaced.id && (
+                                <span>
+                                  {tr('Alerts are still on the original trip.', '提醒仍在原行程')}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          {active && visible && !road && !page && (demo || (!!contact && online)) && (
+                            <WaitHint
+                              key={j.id}
+                              j={j}
+                              changes={changes}
+                              now={now}
+                              onCheck={(i) =>
+                                askAboutTrip(
+                                  tr('Still waiting for ', '我还在等 ') + lineLabel(j.legs[i]),
+                                  i,
+                                )
+                              }
+                            />
+                          )}
+                        </>
+                      }
+                      toggle={toggleFollow}
+                      ask={ask}
+                      skip={() => {
+                        setAsk(false)
+                        resetPace()
+                      }}
+                      fallbackAction={
+                        (options.length > 1 || lookup === 'ready') &&
+                        ['miss', 'cancelled', 'skipped'].includes(severity)
+                          ? {
+                              label:
+                                options.length > 1
+                                  ? tr('Other services', '查看其他车次')
+                                  : tr('Plan again', '重新查路'),
+                              open: () => setPage(options.length > 1 ? 'results' : 'repeat'),
                             }
-                          />
-                        )}
-                      </>
-                    }
-                    toggle={toggleFollow}
-                    ask={ask}
-                    skip={() => {
-                      setAsk(false)
-                      resetPace()
-                    }}
-                    fallbackAction={
-                      (options.length > 1 || lookup === 'ready') &&
-                      ['miss', 'cancelled', 'skipped'].includes(severity)
-                        ? {
-                            label:
-                              options.length > 1
-                                ? tr('Other services', '查看其他车次')
-                                : tr('Plan again', '重新查路'),
-                            open: () => setPage(options.length > 1 ? 'results' : 'repeat'),
-                          }
-                        : undefined
-                    }
-                    recovered={recovered && !!meta && !warning}
-                    savedLabel={
-                      warning
-                        ? tr('This tab only', '仅此窗口')
-                        : meta?.pinned
-                          ? tr('Kept on device', '本机已保留')
-                          : recovered
-                            ? ''
-                            : meta
-                              ? tr('Saved', '已自动保存')
-                              : tr('Saving…', '保存中…')
-                    }
-                    status={
-                      <TripStatus
-                        j={j}
-                        changes={changes}
-                        now={now}
-                        refresh={refreshNow}
-                        busy={busy}
-                        ended={severity === 'ended'}
-                        canRecheck={canRecheck}
-                        lookup={lookup}
-                      />
-                    }
-                  />
-                </div>
+                          : undefined
+                      }
+                      recovered={recovered && !!meta && !warning}
+                      savedLabel={
+                        warning
+                          ? tr('This tab only', '仅此窗口')
+                          : meta?.pinned
+                            ? tr('Kept on device', '本机已保留')
+                            : recovered
+                              ? ''
+                              : meta
+                                ? tr('Saved', '已自动保存')
+                                : tr('Saving…', '保存中…')
+                      }
+                      status={
+                        <TripStatus
+                          j={j}
+                          changes={changes}
+                          now={now}
+                          refresh={refreshNow}
+                          busy={busy}
+                          ended={severity === 'ended'}
+                          canRecheck={canRecheck}
+                          lookup={lookup}
+                        />
+                      }
+                    />
+                  </div>
+                </>
+              )}
+            </aside>
+          )}
+        </main>
+
+        {page && (
+          <Sheet key={page} page={page} close={close}>
+            {page === 'guide' && <Guide agent={agent} onRoute={prepareRoute} />}
+            {page === 'question' && selected && (
+              <>
+                <AskTrip
+                  agent={agent}
+                  key={selected.id + question}
+                  journey={selected}
+                  changes={changes}
+                  now={now}
+                  pace={currentPace}
+                  protectedUntil={demo ? undefined : meta?.lastArrival}
+                  onWalk={(a, b) => previewRoad(a, b, 'walk')}
+                  onRefresh={() => void refreshNow()}
+                  busy={busy}
+                  demo={demo}
+                  initialQuestion={question}
+                  confirmedIndex={confirmedIndex}
+                />
+                {toast && (
+                  <p role="status" className="questionNote">
+                    {toast}
+                  </p>
+                )}
               </>
             )}
-          </aside>
-        )}
-      </main>
-
-      {page && (
-        <Sheet key={page} page={page} close={close}>
-          {page === 'guide' && <Guide agent={agent} onRoute={prepareRoute} />}
-          {page === 'question' && selected && (
-            <>
-              <AskTrip
-                agent={agent}
-                key={selected.id + question}
-                journey={selected}
-                changes={changes}
-                now={now}
+            {(page === 'repeat' || page === 'search' || page === 'results') && (
+              <Planner
+                capture={capture}
+                recentPlaces={places}
+                freshListId={page === 'results' && !selected ? demoList : undefined}
+                onPreview={setSuggestion}
+                recentIds={lib.recentEnabled ? lib.recentIds : undefined}
+                onConfirmFavorite={confirmFavorite}
+                onAsk={selected || hasEntries ? askAboutTrip : undefined}
+                onRoad={previewRoad}
+                transitSwitch={transitSwitch}
+                mapOrigin={searchOrigin}
                 pace={currentPace}
-                protectedUntil={demo ? undefined : meta?.lastArrival}
-                onWalk={(a, b) => previewRoad(a, b, 'walk')}
-                onRefresh={() => void refreshNow()}
-                busy={busy}
-                demo={demo}
-                initialQuestion={question}
-                confirmedIndex={confirmedIndex}
+                base={selected}
+                history={past}
+                utterance={guideText}
+                mixedSpeech={useMixed}
+                draft={page === 'repeat' ? undefined : editDraft}
+                online={online}
+                choices={options}
+                directBatch={directBatch}
+                initial={page === 'results' ? 'results' : 'search'}
+                current={pref}
+                saved={lib.preference}
+                onPick={pick}
+                onDemo={() => enterDemo()}
+                favorites={favorites}
+                onManagePlaces={home ? showFavorites : undefined}
+                onResume={hasEntries ? resumeLatest : undefined}
               />
-              {toast && (
-                <p role="status" className="questionNote">
-                  {toast}
-                </p>
-              )}
-            </>
-          )}
-          {(page === 'repeat' || page === 'search' || page === 'results') && (
-            <Planner
-              capture={capture}
-              recentPlaces={places}
-              freshListId={page === 'results' && !selected ? demoList : undefined}
-              onPreview={setSuggestion}
-              recentIds={lib.recentEnabled ? lib.recentIds : undefined}
-              onConfirmFavorite={confirmFavorite}
-              onAsk={selected || hasEntries ? askAboutTrip : undefined}
-              onRoad={previewRoad}
-              transitSwitch={transitSwitch}
-              mapOrigin={searchOrigin}
-              pace={currentPace}
-              base={selected}
-              history={past}
-              utterance={guideText}
-              mixedSpeech={useMixed}
-              draft={page === 'repeat' ? undefined : editDraft}
-              online={online}
-              choices={options}
-              directBatch={directBatch}
-              initial={page === 'results' ? 'results' : 'search'}
-              current={pref}
-              saved={lib.preference}
-              onPick={pick}
-              onDemo={() => enterDemo()}
-              favorites={favorites}
-              onManagePlaces={home ? showFavorites : undefined}
-              onResume={hasEntries ? resumeLatest : undefined}
-            />
-          )}
-          {page === 'menu' && (
-            <AppMenu
-              demo={demo}
-              history={() => setPage('history')}
-              settings={() => setPage('settings')}
-              changeMode={() => enterDemo()}
-              favorites={() => showFavorites()}
-            />
-          )}
-          {page === 'favorites' && (
-            <FavoritePlaces
-              favorites={favorites}
-              demo={demo}
-              online={!!contact && online}
-              initialLabel={missingLabel}
-              recent={[...(searchMap?.points ?? []), ...places]}
-              save={async (label, p, old) => {
-                await commit(store.saveFavorite(label, p, old))
-                if (missingLabel) close()
-              }}
-              remove={(old) => commit(store.deleteFavorite(old))}
-            />
-          )}
-          {page === 'history' && (
-            <Recent
-              library={lib}
-              ambiguous={ambiguous}
-              selected={selected?.id}
-              demo={demo}
-              onStart={demo ? () => void startSample() : startSearch}
-              onSample={() => enterDemo('history')}
-              onLookup={(row) => void openLookup(row)}
-              onOpen={openHistory}
-              onPin={(id, pinned, allowExpired) =>
-                commit(store.updateTrip(id, { pinned, allowExpired }))
-              }
-              onDelete={(ids, pins) => commit(store.forgetTrips(ids, pins))}
-              onMode={(mode, approved) => commit(store.setCleanup(mode, approved))}
-            />
-          )}
-          {page === 'switch' && (
-            <>
-              <p>
-                {tr('Move alerts to ', '改为提醒')} {serviceName(j)}{' '}
-                {tr(' and turn them off for ', '后，将关闭')}{' '}
-                {followedJourney ? serviceName(followedJourney) : tr('the previous trip', '上一趟')}{' '}
-                {tr('. You can still view both trips.', '的提醒。两条原路线都能回看。')}
-              </p>
-              <button className="primary wide" onClick={toggleFollow}>
-                {tr('Follow this trip', '切换到这趟')}
-              </button>
-              <button className="secondary wide" onClick={close}>
-                {tr('Keep existing alerts', '继续提醒原行程')}
-              </button>
-            </>
-          )}
-          {page === 'clear' && (
-            <>
-              <p>
-                {demo
-                  ? tr(
-                      'Only sample trips and alerts will be cleared.',
-                      '仅删除演示行程和模拟提醒。实际行程不受影响。',
-                    )
-                  : tr(
-                      'This removes your trips on this device, including trips you kept, and stops all alerts. You can delete your saved walking pace separately in Settings.',
-                      '这会删除本机所有实际行程，包括已保留的路线，并关闭行程提醒。平均步速可在设置中单独删除。',
-                    )}
-              </p>
-              <button className="primary wide danger" onClick={clearTrips}>
-                {tr('Clear trips', '确认清空')}
-              </button>
-              <button className="secondary wide" onClick={close}>
-                {tr('Cancel', '取消')}
-              </button>
-            </>
-          )}
-          {page === 'pace' && <PaceConsent session={session} demo={demo} ended={severity === 'ended'} />}
-          {page === 'settings' && (
-            <Settings
-              features={features}
-              ai={features.ai === ai ? ai : undefined}
-              setAi={setAi}
-              mixedSpeech={useMixed}
-              setMixedSpeech={setMixedSpeech}
-              speech={speech}
-              replay={
-                playback && active
-                  ? () => {
-                      cancelPending()
-                      playback.restart()
-                      close()
-                    }
-                  : undefined
-              }
-              recentEnabled={lib.recentEnabled}
-              setRecent={(enabled) => {
-                void commit(store.setRecentEnabled(enabled)).catch(failure)
-              }}
-              saved={lib.preference}
-              save={savePreference}
-              onHistory={() => setPage('history')}
-              onPace={() => setPage('pace')}
-              onClear={() => setPage('clear')}
-              onDeletePace={async () => {
-                resetPace()
-                try {
-                  await deletePace()
-                  message(tr('Saved walking pace deleted.', '本机平均步速已删除'))
-                } catch {
-                  failure()
-                  message(
-                    tr(
-                      'Couldn’t delete. Check browser storage permissions.',
-                      '删除失败，请检查浏览器存储权限',
-                    ),
-                  )
+            )}
+            {page === 'menu' && (
+              <AppMenu
+                demo={demo}
+                history={() => setPage('history')}
+                settings={() => setPage('settings')}
+                changeMode={() => enterDemo()}
+                favorites={() => showFavorites()}
+              />
+            )}
+            {page === 'favorites' && (
+              <FavoritePlaces
+                favorites={favorites}
+                demo={demo}
+                online={!!contact && online}
+                initialLabel={missingLabel}
+                recent={[...(searchMap?.points ?? []), ...places]}
+                save={async (label, p, old) => {
+                  await commit(store.saveFavorite(label, p, old))
+                  if (missingLabel) close()
+                }}
+                remove={(old) => commit(store.deleteFavorite(old))}
+              />
+            )}
+            {page === 'history' && (
+              <Recent
+                library={lib}
+                ambiguous={ambiguous}
+                selected={selected?.id}
+                demo={demo}
+                onStart={demo ? () => void startSample() : startSearch}
+                onSample={() => enterDemo('history')}
+                onLookup={(row) => void openLookup(row)}
+                onOpen={openHistory}
+                onPin={(id, pinned, allowExpired) =>
+                  commit(store.updateTrip(id, { pinned, allowExpired }))
                 }
-                close()
-              }}
-              hasTrip={!home}
-              hasHistory={hasEntries}
-              scenario={scenario}
-              simulate={(s) => {
-                setUpdates(demoChanges(j, s))
-                scroll.current?.scrollTo({ top: 0, behavior: 'smooth' })
-                close()
-              }}
-            />
-          )}
-        </Sheet>
-      )}
-      {toast && !page && (
-        <div className="toast" role="alert">
-          <span>{toast}</span>
-          <button aria-label={tr('Dismiss', '关闭提示')} onClick={() => setToast('')}>
-            <X size={16} />
-          </button>
-        </div>
-      )}
-    </div>
+                onDelete={(ids, pins) => commit(store.forgetTrips(ids, pins))}
+                onMode={(mode, approved) => commit(store.setCleanup(mode, approved))}
+              />
+            )}
+            {page === 'switch' && (
+              <>
+                <p>
+                  {tr('Move alerts to ', '改为提醒')} {serviceName(j)}{' '}
+                  {tr(' and turn them off for ', '后，将关闭')}{' '}
+                  {followedJourney ? serviceName(followedJourney) : tr('the previous trip', '上一趟')}{' '}
+                  {tr('. You can still view both trips.', '的提醒。两条原路线都能回看。')}
+                </p>
+                <button className="primary wide" onClick={toggleFollow}>
+                  {tr('Follow this trip', '切换到这趟')}
+                </button>
+                <button className="secondary wide" onClick={close}>
+                  {tr('Keep existing alerts', '继续提醒原行程')}
+                </button>
+              </>
+            )}
+            {page === 'clear' && (
+              <>
+                <p>
+                  {demo
+                    ? tr(
+                        'Only sample trips and alerts will be cleared.',
+                        '仅删除演示行程和模拟提醒。实际行程不受影响。',
+                      )
+                    : tr(
+                        'This removes your trips on this device, including trips you kept, and stops all alerts. You can delete your saved walking pace separately in Settings.',
+                        '这会删除本机所有实际行程，包括已保留的路线，并关闭行程提醒。平均步速可在设置中单独删除。',
+                      )}
+                </p>
+                <button className="primary wide danger" onClick={clearTrips}>
+                  {tr('Clear trips', '确认清空')}
+                </button>
+                <button className="secondary wide" onClick={close}>
+                  {tr('Cancel', '取消')}
+                </button>
+              </>
+            )}
+            {page === 'pace' && (
+              <PaceConsent session={session} demo={demo} ended={severity === 'ended'} />
+            )}
+            {page === 'settings' && (
+              <Settings
+                features={features}
+                ai={features.ai === ai ? ai : undefined}
+                setAi={setAi}
+                mixedSpeech={useMixed}
+                setMixedSpeech={setMixedSpeech}
+                speech={speech}
+                replay={
+                  playback && active
+                    ? () => {
+                        cancelPending()
+                        playback.restart()
+                        close()
+                      }
+                    : undefined
+                }
+                recentEnabled={lib.recentEnabled}
+                setRecent={(enabled) => {
+                  void commit(store.setRecentEnabled(enabled)).catch(failure)
+                }}
+                saved={lib.preference}
+                save={savePreference}
+                onHistory={() => setPage('history')}
+                onPace={() => setPage('pace')}
+                onClear={() => setPage('clear')}
+                onDeletePace={async () => {
+                  resetPace()
+                  try {
+                    await deletePace()
+                    message(tr('Saved walking pace deleted.', '本机平均步速已删除'))
+                  } catch {
+                    failure()
+                    message(
+                      tr(
+                        'Couldn’t delete. Check browser storage permissions.',
+                        '删除失败，请检查浏览器存储权限',
+                      ),
+                    )
+                  }
+                  close()
+                }}
+                hasTrip={!home}
+                hasHistory={hasEntries}
+                scenario={scenario}
+                simulate={(s) => {
+                  setUpdates(demoChanges(j, s))
+                  scroll.current?.scrollTo({ top: 0, behavior: 'smooth' })
+                  close()
+                }}
+              />
+            )}
+          </Sheet>
+        )}
+        {toast && !page && (
+          <div className="toast" role="alert">
+            <span>{toast}</span>
+            <button aria-label={tr('Dismiss', '关闭提示')} onClick={() => setToast('')}>
+              <X size={16} />
+            </button>
+          </div>
+        )}
+      </div>
+    </PlaceViewer>
   )
 }
 

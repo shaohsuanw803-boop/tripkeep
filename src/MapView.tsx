@@ -19,7 +19,9 @@ import {
 } from 'lucide-react'
 import type { Journey, Point } from './types.ts'
 import { landmarks, locationLabel } from './places.ts'
+import { landmarkVenue } from './venueData.ts'
 import { demoMode } from './scope.ts'
+import { usePlaceViewer } from './PlaceViewer.tsx'
 import { PointPicker } from './PointPicker.tsx'
 import type { MapSearch } from './Planner.tsx'
 import { centre, type SearchOrigin } from './searchOrigin.ts'
@@ -261,6 +263,8 @@ export default function MapView({
   focus?: Point
   locate: (msg: string) => void
 }) {
+  const { view: card, open: openPlace } = usePlaceViewer()
+  const branch = card?.place.point
   const root = useRef<HTMLDivElement>(null),
     map = useRef<GLMap | null>(null)
   const [size, setSize] = useState([900, 730]),
@@ -275,7 +279,7 @@ export default function MapView({
   // A one-off location expires with the blue dot. No location request here.
   const lastCentre = useRef<SearchOrigin>(centre)
   const [lon, lat] = view.center
-  const useViewport = !options?.length && !j && !road
+  const useViewport = !branch && !options?.length && !j && !road
   useEffect(() => {
     if (useViewport) lastCentre.current = { source: 'map', point: { lon, lat } }
     if (me) {
@@ -434,6 +438,43 @@ export default function MapView({
       jump({ center: coords(focus), zoom: 16 })
     } else jump(fitted)
   }, [focus, fitted])
+  // Opening a venue temporarily frames its pin above the phone sheet
+  // or beside the desktop panel. Restore the exact camera on dismissal.
+  useEffect(() => {
+    if (!branch || j || road) return
+    const anchor = latest.current
+    const sheet = document.querySelector<HTMLDialogElement>('dialog.branchSheet')
+    const canvas = root.current
+    if (!sheet || !canvas) return
+    const arrange = () => {
+      const r = canvas.getBoundingClientRect(),
+        panel = sheet.getBoundingClientRect()
+      if (!r.width || !r.height) return
+      const stacked = panel.width >= window.innerWidth - 26
+      const hidden = stacked ? 0 : Math.max(0, panel.right - r.left)
+      const height = stacked ? Math.min(r.height, panel.top - r.top) : r.height
+      const x = (r.width + hidden) / 2
+      const y = Math.min(r.height - 18, Math.max(62, height * 0.59))
+      const zoom = Math.max(anchor.zoom, 14.8)
+      const v = new WebMercatorViewport({
+        width: r.width,
+        height: r.height,
+        longitude: branch.lon,
+        latitude: branch.lat,
+        zoom,
+      })
+      const [lng, lat] = v.getMapCenterByLngLatPosition({ lngLat: coords(branch), pos: [x, y] })
+      jump({ center: [lng, lat], zoom })
+    }
+    const observer = new ResizeObserver(arrange)
+    observer.observe(sheet)
+    observer.observe(canvas)
+    arrange()
+    return () => {
+      observer.disconnect()
+      jump(anchor)
+    }
+  }, [branch, j, road])
   const viewport = useMemo(
     () =>
       new WebMercatorViewport({
@@ -537,7 +578,12 @@ export default function MapView({
           onPick={onPick}
         />
       )}
-      {pins && (
+      {branch && !j && !road && (
+        <span className="branchPointer" style={position(branch)} aria-hidden>
+          <MapPin size={42} strokeWidth={2} fill="#056b45" color="white" />
+        </span>
+      )}
+      {!branch && pins && (
         <svg className="matchLeaders" width="100%" height="100%" aria-hidden>
           {pins.map(
             (label, i) =>
@@ -551,56 +597,67 @@ export default function MapView({
           )}
         </svg>
       )}
-      {options?.map((p, i) => {
-        const { left, top } = position(p)
-        if (pins) {
-          const label = pins[i]
-          if (!label) return null
+      {!branch &&
+        options?.map((p, i) => {
+          const { left, top } = position(p)
+          if (pins) {
+            const label = pins[i]
+            if (!label) return null
+            return (
+              <button
+                className="mapMatch"
+                key={i}
+                type="button"
+                style={{ left: label.left, top: label.top }}
+                aria-label={tr('Choose result ', '选择结果 ') + (i + 1) + ' · ' + p.name}
+                title={[p.name, p.detail].filter(Boolean).join(' · ')}
+                onClick={() => {
+                  const kind = search?.venueKinds?.[i]
+                  if (kind && onPick)
+                    openPlace({
+                      place: { kind, point: p },
+                      focused: search?.focused,
+                      choose: (index) => onPick(p, index),
+                    })
+                  else onPick?.(p)
+                }}
+              >
+                {i + 1}
+              </button>
+            )
+          }
+          // At city scale two adjacent campuses can share a touch target. Keep
+          // their anchors and place their labels on opposing sides.
+          const neighbour = options.find((other, index) => {
+            if (index === i) return false
+            const b = position(other)
+            return Math.abs(b.left - left) < 48 && Math.abs(b.top - top) < 42
+          })
+          const west = neighbour ? position(neighbour).left > left : left > w / 2
+          const name = p.name.includes(' · ')
+            ? p.name.split(' · ').at(-1)
+            : p.detail === 'Parkville'
+              ? tr('UniMelb · Parkville', '墨大 · Parkville')
+              : short(p.name)
           return (
             <button
-              className="mapMatch"
+              className={'poiChoice ' + (west ? 'west' : 'east') + (neighbour ? ' nearby' : '')}
               key={i}
-              type="button"
-              style={{ left: label.left, top: label.top }}
-              aria-label={tr('Choose result ', '选择结果 ') + (i + 1) + ' · ' + p.name}
-              title={[p.name, p.detail].filter(Boolean).join(' · ')}
-              onClick={() => onPick?.(p)}
+              style={{ left, top }}
+              aria-label={tr('Choose ', '选择 ') + p.name}
+              onClick={() => onPick?.({ ...p })}
             >
-              {i + 1}
+              <span>
+                <GraduationCap size={17} />
+              </span>
+              <b>{name}</b>
             </button>
           )
-        }
-        // At city scale two adjacent campuses can share a touch target. Keep
-        // their anchors and place their labels on opposing sides.
-        const neighbour = options.find((other, index) => {
-          if (index === i) return false
-          const b = position(other)
-          return Math.abs(b.left - left) < 48 && Math.abs(b.top - top) < 42
-        })
-        const west = neighbour ? position(neighbour).left > left : left > w / 2
-        const name = p.name.includes(' · ')
-          ? p.name.split(' · ').at(-1)
-          : p.detail === 'Parkville'
-            ? tr('UniMelb · Parkville', '墨大 · Parkville')
-            : short(p.name)
-        return (
-          <button
-            className={'poiChoice ' + (west ? 'west' : 'east') + (neighbour ? ' nearby' : '')}
-            key={i}
-            style={{ left, top }}
-            aria-label={tr('Choose ', '选择 ') + p.name}
-            onClick={() => onPick?.({ ...p })}
-          >
-            <span>
-              <GraduationCap size={17} />
-            </span>
-            <b>{name}</b>
-          </button>
-        )
-      })}
+        })}
       {!j &&
         !road &&
         !options?.length &&
+        !branch &&
         pointCount < 2 &&
         landmarks.map((p, n) => {
           if (demoMode && n > 1) return null
@@ -630,6 +687,7 @@ export default function MapView({
             (landing || ((!small || w > 340) && h > 210 && (!small || n !== 3))) &&
             Math.abs(left - w / 2) < w / 2 - 36
           const station = p.name.endsWith('Station')
+          const guide = !demoMode ? landmarkVenue(p) : undefined
           if (previewOnly && !demoMode)
             return (
               <div
@@ -650,10 +708,20 @@ export default function MapView({
               type="button"
               className={'landmark ' + (p.name.endsWith('Station') ? 'station' : 'sight')}
               title={p.name}
-              aria-label={tr('Set ', '地图选择') + hint + ' ' + p.name}
+              aria-label={
+                guide ? tr('About ', '查看详情 ') + p.name : tr('Set ', '地图选择') + hint + ' ' + p.name
+              }
               style={{ left, top }}
               disabled={search?.result}
-              onClick={() => onPick?.({ ...p })}
+              onClick={() => {
+                if (guide && onPick)
+                  openPlace({
+                    place: guide,
+                    focused: search?.focused,
+                    choose: (i) => onPick(guide.point, i),
+                  })
+                else onPick?.({ ...p })
+              }}
             >
               <span>
                 <Icon size={small ? 14 : 17} />

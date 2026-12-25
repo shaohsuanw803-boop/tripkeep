@@ -28,6 +28,29 @@ The [importer](scripts/build_pois.py) filters public features to 144–146.2° E
 
 To refresh, install Python packages `osmium==4.4.0` and `shapely==2.2.0`, download the Victoria PBF from Geofabrik, then run `python -B scripts/build_pois.py victoria-latest.osm.pbf`. Rebuild the app after reviewing coverage and running the local search tests. Regenerate the bundled Lucide artwork with `npm run icons:places`. Normal use requires no Python installation.
 
+### Place details, photos and weather
+
+The [public details directory](src/data/melbourne-details.bin) accompanies the search file. Both derive from the same Geofabrik snapshot of [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and are offered under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The directory is gzip-compressed JSON. It associates each public point with an OSM object ID and selected contact and accessibility tags. Run `python -B scripts/check_details.py` to check one-to-one correspondence. To reproduce the directory without replacing the search file, supply the matching extract to `python -B scripts/build_pois.py victoria-latest.osm.pbf --details-only`. The script rejects an inconsistent catalogue.
+
+The [place guides](src/placeGuides.ts) contain the source URL and date checked for each branch. [Store finders](src/operatorLookup.ts) link to public company directories. A listing can change after the catalogue was built. [Google Maps links](https://developers.google.com/maps/documentation/urls/get-started) run external searches. Tripkeep does not redistribute Google reviews, business photos or ratings.
+
+[Open-Meteo](https://open-meteo.com/en/docs) supplies the optional local forecast and daylight times. Weather data is used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Tripkeep rounds the request coordinates, renders the time in Melbourne and translates condition codes. This project uses the [non-commercial API](https://open-meteo.com/en/terms). Check the terms and capacity before deploying a commercial service.
+
+The bundled [Wikimedia Commons thumbnails](src/placePhotos.ts) are unmodified. The photo viewport crops to fit until expanded. The original file pages, authors and terms below also apply to the respective images in the screenshots. The map backgrounds use OpenFreeMap, OpenMapTiles and © OpenStreetMap contributors, as credited above.
+
+| Photo and original file page | Creator | Terms | Local thumbnail |
+| --- | --- | --- | --- |
+| [Shed B at Queen Victoria Market](https://commons.wikimedia.org/wiki/File:Queen_Victoria_Market,_Melbourne_shed_B.jpg) | S3074865 | [Public domain](https://commons.wikimedia.org/wiki/File:Queen_Victoria_Market,_Melbourne_shed_B.jpg#Licensing) | [market.jpg](src/data/place-photos/market.jpg) |
+| [The rail entrance at Melbourne Zoo](https://commons.wikimedia.org/wiki/File:Melbourne_Zoo,_Victoria,_Australia_-22Jan2011.jpg) | David Hearle | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [zoo.jpg](src/data/place-photos/zoo.jpg) |
+| [SEA LIFE Melbourne Aquarium seen from the Yarra River](https://commons.wikimedia.org/wiki/File:Sea_Life_Melbourne_Aquarium.jpg) | Onmaditque | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [aquarium.jpg](src/data/place-photos/aquarium.jpg) |
+| [St Kilda Beach](https://commons.wikimedia.org/wiki/File:St_Kilda_Beach,_Victoria.jpg) | Riyadawn | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [stKilda.jpg](src/data/place-photos/stKilda.jpg) |
+| [Melbourne Museum from Nicholson Street](https://commons.wikimedia.org/wiki/File:Melbourne_Museum_2012.JPG) | Owlburrows | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [museum.jpg](src/data/place-photos/museum.jpg) |
+| [The Ornamental Lake at Melbourne’s Royal Botanic Gardens](https://commons.wikimedia.org/wiki/File:Royal_Botanic_Gardens_of_Victoria_Ornamental_Lake_Before_Thunderstorm_2020.jpg) | Devo Vagabond | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [gardens.jpg](src/data/place-photos/gardens.jpg) |
+| [The domed reading room at State Library Victoria](https://commons.wikimedia.org/wiki/File:State_Library_of_Victoria_Dome.jpg) | a.canvas.of.light | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [library.jpg](src/data/place-photos/library.jpg) |
+| [The entrance to Luna Park after dark in St Kilda](https://commons.wikimedia.org/wiki/File:Melbourne%27s_Luna_Park_entrance_at_night.jpg) | Nicholas Cole | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [luna.jpg](src/data/place-photos/luna.jpg) |
+| [The main entrance to NGV International](https://commons.wikimedia.org/wiki/File:NGV_in_Melbourne.jpg) | Scott Sandars | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) | [gallery.jpg](src/data/place-photos/gallery.jpg) |
+| [An Australian football match at Melbourne Cricket Ground](https://commons.wikimedia.org/wiki/File:AFL_MCG.jpg) | Anj Simmons | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [mcg.jpg](src/data/place-photos/mcg.jpg) |
+
 ## Optional transport updates and text interpretation
 
 - The [Victoria Department of Transport and Planning, GTFS Realtime](https://opendata.transport.vic.gov.au/dataset/gtfs-realtime) supplies trip updates under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The local bridge extracts relevant events, normalizes dates and displays translated descriptions. The demonstration contains synthetic events. Public station pins and the online examples in the [connection guide](docs/V23.md) use data from Transport Victoria via Transitous. Station names are reformatted, and original and forecast times are labeled separately. No endorsement is implied.

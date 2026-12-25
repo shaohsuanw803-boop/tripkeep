@@ -1,9 +1,9 @@
 import { tr, english } from './language.ts'
 import { useState, useEffect, useRef } from 'react'
-import { type Features, freshObservations, localFeatures, watchPayload } from './live.ts'
-import { updatesPath } from './cloudContract.ts'
+import { type Features, readVictoria, localFeatures, watchPayload } from './live.ts'
+import { isFresh } from './utils.ts'
 import { saveBroadcast } from './store.ts'
-import type { Journey } from './types.ts'
+import type { Journey, Change } from './types.ts'
 import { DEMO_NOW, demoChanges } from './demo.ts'
 
 export function useFeatures(wanted: boolean) {
@@ -60,6 +60,8 @@ export function useRealtime(
   visible: boolean,
   online: boolean,
   sync: (notify?: boolean) => Promise<void>,
+  changes: Change[],
+  now: number,
 ) {
   const [state, set] = useState<{ id: string; value: State }>()
   useEffect(() => {
@@ -82,20 +84,7 @@ export function useRealtime(
         return
       }
       try {
-        const r = await fetch(updatesPath, {
-          method: 'POST',
-          referrerPolicy: 'strict-origin',
-          signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
-          redirect: 'error',
-          credentials: 'omit',
-          cache: 'no-store',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        })
-        if (!r.ok) throw new Error('no feed')
-        const latest = freshObservations(j, await r.json(), Date.now()).filter((v) =>
-          body.rides.some((l) => l.index === v.index),
-        )
+        const latest = await readVictoria(j, body, signal)
         if (signal.aborted || document.hidden) return
         if (latest.length && (await saveBroadcast(j.id, latest, signal))) await sync(true)
         show(latest.some((c) => c.status !== 'unknown') ? 'ok' : 'noForecast')
@@ -111,8 +100,18 @@ export function useRealtime(
       clearTimeout(timer)
     }
   }, [watch, visible, online, j.id, sync])
-  if (watch && visible && online && j.source === 'live')
-    return labels[state?.id === j.id ? state.value : 'loading']
+  if (watch && visible && online && j.source === 'live') {
+    const current = state?.id === j.id ? state.value : 'loading'
+    // Another tab, a cancellation or a newer manual refresh can reject the
+    // latest poll. Label only an accepted direct observation while it is fresh.
+    if (current === 'ok' || current === 'noForecast') {
+      const live = changes.some(
+        (c) => c.origin === 'victoria' && c.status !== 'unknown' && isFresh(c, now),
+      )
+      return labels[live ? 'ok' : 'noForecast']
+    }
+    return labels[current]
+  }
 }
 export function localVoice() {
   return typeof window !== 'undefined' && 'speechSynthesis' in window

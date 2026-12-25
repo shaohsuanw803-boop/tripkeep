@@ -1,16 +1,16 @@
 <p align="center"><img src="public/green-cat.svg" width="60" alt="Tripkeep’s apple cat"></p>
 
-# Tripkeep 3.0 · Reopen the route you actually saw
+# Tripkeep 3.1 · Reopen the route you actually saw
 
 **A Melbourne journey planner that remembers your route before you start navigation.** Preview several trips, close the tab, then pick up where you left off. If you chose a specific train or tram, Tripkeep keeps its stops, times and transfer together. The cat can answer questions about that trip or help check another service at your stop.
 
-[Quick start](#quick-start) · [3.0 map and Tram 58 checks](docs/V30.md) · [Voice measurements](#mixed-language-voice-check) · [How it works](#how-it-works) · [Tests](#verify-it-yourself) · [Data and licences](THIRD_PARTY.md)
+[Quick start](#quick-start) · [Place pages and Tram 58](docs/V31.md) · [Map search](docs/V30.md) · [Voice measurements](#mixed-language-voice-check) · [How it works](#how-it-works) · [Tests](#verify-it-yourself) · [Data and licences](THIRD_PARTY.md)
 
 Tap a shop on the map or search for a beach, a café or a petrol station. Choose both places and the route opens automatically. Switch modes without re-entering either place.
 
-| Search for a beach | Choose a map label | Check Tram 58 |
+| Ask about dishes | Check beach weather | Follow Tram 58 |
 | --- | --- | --- |
-| ![Local beach suggestions with distance from the map centre](docs/v30/beach.png) | ![Place card after tapping a map label](docs/v30/map-place.png) | ![Captured Tram 58 stop times on a selected service](docs/v30/tram58.png) |
+| ![Supernormal menu, booking link and cat recommendations](docs/v31/restaurant.png) | ![St Kilda Beach with the weather and daylight times](docs/v31/beach.png) | ![Tram 58 alert with original and predicted stop times](docs/v31/tram58.png) |
 
 The [58,088 local places](THIRD_PARTY.md#shops-attractions-and-beaches) are a December 2026 snapshot of Melbourne and surrounding areas. Service times in the screenshots belong to the captured searches. Always check the current trip.
 
@@ -39,7 +39,17 @@ Browser history and saved places belong to one browser profile, host and port. T
 
 Transitous supplies route options, timetables and stops. The separate Transport Victoria connection can add updates for a matched service. Address search, route planning and saved trips work without that token. The cat reads that itinerary locally in the selected app language. Optional cloud help can interpret a masked request. It cannot invent services or change the trip. A scheduled gap of an hour or more appears as time **between services**, including the transfer walk. This keeps very long overnight connections visible even if they arrive first.
 
-### Try the 3.0 map
+### Explore a place in 3.1
+
+Click a named shop or attraction on the map. In search, use the information button beside a result to inspect the place without changing the route. The star saves it. **Set start** and **Set destination** use that exact pin.
+
+- [Muji Emporium](docs/v31/shop.png) shows the floor, phone number and branch page. A chain-wide directory is labelled **Store finder** when no branch link is available.
+- [Supernormal](docs/v31/restaurant.png) offers **What to order**, the menu and reservations. Type a question in English or Chinese. The source link shows where each recommendation came from.
+- [Melbourne Zoo](docs/v31/zoo.png) links to the operator for tickets. [St Kilda Beach](docs/v31/beach.png) shows local weather, sunrise and sunset on request. The beach’s booking link is specifically for penguin viewing.
+
+Only a subset of the directory has complete contact and menu information. [Coverage, cache limits and a live Tram 58 example](docs/V31.md) explain what is available.
+
+### Try the map
 
 - Type `beach` for ten coastal destinations and choose **Show on map**. Try `beach near me` to prioritise the closest ones. The heading shows the reference point used for distance.
 - Try `petrol`, `EV charging`, `coffee Carlton`, `Coles`, `7/11` or `加油站`. A branch shows its suburb or street address when available. Zoom in for smaller shops.
@@ -57,6 +67,8 @@ The interaction design draws on Google’s [Maps search help](https://support.go
 
 ### What the live checks covered
 
+On 25 December 2026 the [Tram 58 field check](docs/V31.md#tram-58) matched real Transport Victoria predictions to the selected service. The in-app alert showed the changed departure once.
+
 On 24 December 2026, a clean Edge profile in the Melbourne time zone ran these checks against the local build. Addresses, route options and timetables came from live requests. Times vary with the network, the device and the timetable.
 
 | Check | Observed result |
@@ -67,7 +79,7 @@ On 24 December 2026, a clean Edge profile in the Melbourne time zone ran these c
 | Two inner-city pins | The walking preview showed 1.73 km and 25 min. Driving showed 2.31 km and 3 min, excluding traffic. The saved driving route reopened without recalculation. |
 | [Mixed-language text sent through the optional Qwen integration](docs/v25/qwen-reply.png) | The client sent “从 P0 坐 tram 去P1” for interpretation. The app replied “Southern Cross → University of Melbourne” in 2.47 s. The address search remained idle. |
 
-Response times above measure single typed requests from browser input to a visible answer. They exclude speech and route retrieval. The independent Victoria feed requires a token and was disconnected for these checks.
+Response times above measure single typed requests from browser input to a visible answer. They exclude speech and route retrieval. These earlier 24 December checks ran without the optional Victoria token.
 
 ### Explore the built-in demo
 
@@ -94,7 +106,7 @@ For everyday use, save a landmark as **School** in **Saved places**. Try “Take
 
 Both AI switches start off and reset on reload. The default voice path uses on-device recognition. English requires an installed Australian English speech pack. In Chinese mode, an optional Mandarin model can load on demand. If a local recogniser is unavailable, you can type. The app does not automatically upload audio.
 
-Keys submitted through the [local setup page](server/connect.html) stay in the server process by default. To restore Victoria updates after restarting on Windows, tick **Remember on this Windows account** before verifying. A successful verification saves the token encrypted for the current Windows user. **Disconnect** removes that saved copy. AI keys remain session-only. The form clears the input on submission. A successful text verification checks a synthetic trip, while speech access is checked on the first voice request. Usage charges may apply. The speech option is specific to **Qianwen AI (Beijing)**. The separate Alibaba Cloud Model Studio, BigModel and Z.ai options provide text fallback only. Use the key’s issuing platform and region. Never commit a key or put it in a variable beginning with `VITE_`.
+Keys submitted through the [local setup page](server/connect.html) stay in the server process by default. To restore Victoria updates after restarting on Windows, tick **Remember on this Windows account** before verifying. Only **Saved with Windows protection** confirms that the encrypted copy could be read back. If the service says **Session only**, tick Remember and choose **Verify again** in the updated setup page. An older server with a key only in memory needs the original token entered once in the new service. **Disconnect** removes that saved copy. AI keys remain session-only. The form clears the input on submission. A successful text verification checks a synthetic trip, while speech access is checked on the first voice request. Usage charges may apply. The speech option is specific to **Qianwen AI (Beijing)**. The separate Alibaba Cloud Model Studio, BigModel and Z.ai options provide text fallback only. Use the key’s issuing platform and region. Never commit a key or put it in a variable beginning with `VITE_`.
 
 With a project contact configured, [Tram 58](http://127.0.0.1:4188/?view=tram58&lang=en) preselects Flagstaff Station and Melbourne Zoo. Tap **Transit**, pick a 58 towards West Coburg and tap the bell. No personal location is needed. Without the Victoria connection you can use **Refresh** for a manual check. If a future service has no reliable prediction yet, the app keeps the scheduled time.
 
@@ -119,7 +131,7 @@ Open the [voice report](docs/v24/voice-check.html) locally for both passes, the 
 | Hear about a changed departure | [Transport Victoria adapter](server/victoria.ts) decodes GTFS Realtime with official bindings. [Service-day checks](src/serviceIdentity.ts) and [alert receipts](src/useAlerts.ts) handle stale reports, minute-to-minute changes and corrections across tabs. |
 | Find any two endpoints | [The planner](src/Planner.tsx) pairs address matches with numbered map pins. The [map picker](src/PointPicker.tsx) accepts a coordinate even if the address is missing. [Browser tests](tests/livePlanner.browser.mjs) cover swapped places, cancelled searches and private labels. |
 | Search while typing | [One worker](src/placeSearch.worker.ts) uses [MiniSearch](src/placeCatalogue.ts) for stops, [local businesses and attractions](src/venueIndex.ts). [Turf](src/searchOrigin.ts) measures straight-line distances. [Browser tests](tests/mapSearch.browser.mjs) verify keyboard control, category results, endpoint reuse and request counts. |
-| Pick places on the map | [MapLibre](src/mapVenues.ts) loads local points for the visible area. Clicking a rendered symbol opens [the place card](src/PointPicker.tsx). Blank space still supports a precise manual pin. |
+| Pick places on the map | [MapLibre](src/mapVenues.ts) loads local points for the visible area. Clicking a rendered symbol opens [the place panel](src/VenueDialog.tsx). Blank space still supports a precise manual pin. |
 | Follow one service | [Transport Victoria](server/victoria.ts) matches the selected trip and stops. A [Tram 58 replay](tests/tram58.browser.mjs) checks delays, corrections and stale updates. [Windows storage](server/victoriaStore.ts) is optional. |
 | Ask for directions in English | [Request handling](src/routeRequest.ts) drafts reviewable fields. [Trip answers](src/tripAnswers.ts) use the selected schedule and verified updates. [Tests](tests/livePlanner.test.ts) cover ordinary English questions, bilingual commands and long transfers. |
 | Check the tram in front of you | [Stop checks](src/waiting.ts) require the original stop, mode and a later alighting stop. The [ride guide](src/RideBubble.tsx) distinguishes stop numbers, the headsign and the rider’s alighting stop. The [panel](src/WaitingPanel.tsx) rechecks the selected service before switching. [Browser fixtures](tests/next.browser.mjs) cover a newly skipped stop and backing out. |

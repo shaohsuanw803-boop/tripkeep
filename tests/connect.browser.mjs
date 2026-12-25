@@ -10,10 +10,12 @@ export async function checkConnections(browser) {
   let scenario = 'ok'
   const sent = [],
     problems = []
-  let protectedToken
+  let protectedToken,
+    failSave = false
   const vault = {
     read: () => protectedToken,
     save: (token) => {
+      if (failSave) throw Object.assign(new Error('DO-NOT-DISPLAY'), { code: 'EACCES' })
       protectedToken = token
     },
     forget: () => {
@@ -318,6 +320,87 @@ export async function checkConnections(browser) {
     await remember.waitFor()
     assert.equal(await remember.isChecked(), false)
     assert.deepEqual(problems, [])
+    const again = vic.getByRole('button', { name: 'Verify again', exact: true })
+    const connect = vic.getByRole('button', { name: 'Verify', exact: true })
+    const disconnect = vic.getByRole('button', { name: 'Disconnect', exact: true })
+    const storage = vic.locator('#savedStatus')
+    const verifyAndSave = async () => {
+      const submission = p.waitForRequest(
+        (req) => req.method() === 'POST' && new URL(req.url()).pathname === '/api/tripkeep/connect',
+      )
+      await again.click()
+      const body = (await submission).postDataJSON()
+      assert.equal(body.service, 'victoria')
+      assert.equal(body.action, 'check')
+      assert.equal(body.remember, true)
+      assert.equal(typeof body.saveSession, 'string')
+      assert.equal(Object.hasOwn(body, 'key'), false)
+    }
+    async function verifyAndWait() {
+      const check = p.waitForResponse(
+        (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/tripkeep/connect',
+      )
+      await again.click()
+      assert.deepEqual((await check).request().postDataJSON(), { service: 'victoria', action: 'check' })
+    }
+    await input(vic).fill('sample-vic')
+    await connect.click()
+    await storage.filter({ hasText: /Session only.*Verify again/ }).waitFor()
+    assert.equal(await remember.isEnabled(), true)
+    await verifyAndWait()
+    assert.equal(protectedToken, undefined, 'Verify again without opt-in stays session-only')
+    await remember.check()
+    failSave = true
+    await verifyAndSave()
+    await storage.filter({ hasText: /Session only.*permissions/ }).waitFor()
+    assert.equal(protectedToken, undefined)
+    await p.reload()
+    await storage.filter({ hasText: /Session only.*permissions/ }).waitFor()
+    assert.equal(await remember.isChecked(), false)
+    assert.equal(await input(vic).isVisible(), false)
+    assert.doesNotMatch(await vic.innerText(), /sample-vic|DO-NOT-DISPLAY|[\u4e00-\u9fff]/)
+    failSave = false
+    await remember.check()
+    await verifyAndSave()
+    await storage.filter({ hasText: /Saved with Windows protection/ }).waitFor()
+    assert.equal(protectedToken, 'sample-vic')
+    assert.equal(await remember.isVisible(), false)
+    bridge = start()
+    await p.reload()
+    await storage.filter({ hasText: /Saved with Windows protection/ }).waitFor()
+    await disconnect.click()
+    await remember.waitFor()
+    assert.equal(protectedToken, undefined)
+    // A 3.0 server rereads the new form but only understands session-only rechecks.
+    await p.route('**/api/tripkeep/connect/state', (r) =>
+      r.fulfill({
+        json: {
+          setupVersion: 2,
+          victoria: true,
+          canRememberVictoria: true,
+          rememberedVictoria: false,
+        },
+      }),
+    )
+    await p.route('**/api/tripkeep/connect', (r) =>
+      r.request().method() === 'POST'
+        ? r.fulfill({ json: { count: 1, at: Date.now(), fresh: true, remembered: false } })
+        : r.continue(),
+    )
+    await p.reload()
+    await storage.filter({ hasText: /Session only/ }).waitFor()
+    assert.equal(await remember.isVisible(), false)
+    await verifyAndWait()
+    await vic
+      .locator('output')
+      .filter({ hasText: /Melbourne time/ })
+      .waitFor()
+    assert.equal(await remember.isVisible(), false)
+    assert.doesNotMatch(await vic.innerText(), /[\u4e00-\u9fff]/)
+    assert.deepEqual(problems, [])
+    console.log(
+      'PASS Victoria save on recheck, safe diagnostics after reload and original bridge fallback',
+    )
     console.log('PASS Victoria opt-in, failed check, restart without network and permanent disconnect')
     console.log('PASS English connection form, local key checks and provider errors')
     console.log('PASS dotted workspace keys, local rejection of masked or misrouted keys, no key reuse')

@@ -1,3 +1,5 @@
+import directory from './data/melbourne-details.bin?url'
+import type { DetailPack } from './venueFacts.ts'
 import { createCatalogue, type CatalogueRow } from './placeCatalogue.ts'
 import { venueIndex, visibleVenues } from './venueIndex.ts'
 import type { Area, Venue, VenueOrigin } from './venueData.ts'
@@ -12,6 +14,22 @@ let rows: Venue[] = []
 let lookup: ReturnType<typeof venueIndex> | undefined
 let transit: ReturnType<typeof createCatalogue> | undefined
 let started = false
+const pins = new Map<number, VenueOrigin>()
+function identify(id: number, pin: VenueOrigin) {
+  // Binary search only an exact coordinate in the latitude-ordered public file.
+  // The local UI still checks the public name and refuses ambiguous results.
+  let l = 0,
+    h = rows.length
+  while (l < h) {
+    const i = Math.floor((l + h) / 2)
+    if (rows[i][1] < pin.lat) l = i + 1
+    else h = i
+  }
+  const atPin: Venue[] = []
+  for (let i = l; i < rows.length && rows[i][1] === pin.lat; i++)
+    if (rows[i][2] === pin.lon) atPin.push(rows[i])
+  self.postMessage({ id, rows: atPin })
+}
 const pending = new Map<Ask['type'], Ask>()
 function reply(request: Ask) {
   if (request.type === 'area') {
@@ -35,13 +53,65 @@ async function init(bytes?: ArrayBuffer) {
   if (area) reply(area)
   pending.delete('area')
   started = true
+  for (const [id, pin] of pins) identify(id, pin)
+  pins.clear()
   if (rows.length) lookup = venueIndex(rows)
   transit = createCatalogue(JSON.parse(source) as CatalogueRow[])
   for (const ask of pending.values()) reply(ask)
   pending.clear()
 }
-self.onmessage = (event: MessageEvent<Ask | { type: 'data'; bytes?: ArrayBuffer }>) => {
+
+// Decode the compressed directory in this worker only after opening a place.
+// All lookups share one request, and idle tabs release the expanded records.
+let details: Promise<DetailPack> | undefined
+let idle: ReturnType<typeof setTimeout> | undefined
+async function unpack(): Promise<DetailPack> {
+  const res = await fetch(directory, {
+    mode: 'same-origin',
+    credentials: 'omit',
+    redirect: 'error',
+    signal: AbortSignal.timeout(6500),
+  })
+  if (!res.ok || !res.body) throw new Error('directory unavailable')
+  const data = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json()
+  if (data?.version !== 1 || !data.rows || typeof data.rows !== 'object')
+    throw new Error('incompatible directory')
+  return data
+}
+async function branch(id: number, key: string) {
+  clearTimeout(idle)
+  try {
+    const { rows } = await (details ??= unpack())
+    const entry = Object.hasOwn(rows, key) ? rows[key] : undefined
+    self.postMessage({ id, entry })
+  } catch {
+    details = undefined
+    self.postMessage({ id })
+  } finally {
+    clearTimeout(idle)
+    idle = setTimeout(() => {
+      details = undefined
+    }, 5 * 60_000)
+  }
+}
+self.onmessage = (
+  event: MessageEvent<
+    | Ask
+    | { type: 'identify'; id: number; pin: VenueOrigin }
+    | { type: 'detail'; id: number; key: string }
+    | { type: 'data'; bytes?: ArrayBuffer }
+  >,
+) => {
   const message = event.data
+  if (message.type === 'identify') {
+    if (started) identify(message.id, message.pin)
+    else pins.set(message.id, message.pin)
+    return
+  }
+  if (message.type === 'detail') {
+    void branch(message.id, message.key)
+    return
+  }
   if (message.type === 'data') {
     void init(message.bytes)
     return

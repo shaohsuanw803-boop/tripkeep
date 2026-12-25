@@ -146,6 +146,8 @@ export async function checkMapSearch(browser, origin) {
       )
     }
     await p.getByRole('button', { name: /Choose result \d+ · St Kilda Beach/ }).click()
+    await p.getByRole('dialog', { name: 'St Kilda Beach' }).waitFor()
+    await btn('Set destination').click()
     assert.equal(await dest.inputValue(), 'St Kilda Beach')
     await btn('Clear destination').click()
     assert.equal(await p.evaluate(() => window.sensorCalls), 0)

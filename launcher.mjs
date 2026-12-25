@@ -50,7 +50,7 @@ function upToDate() {
   const assets = join('dist', 'assets')
   if (!existsSync(assets)) return false
   const names = readdirSync(assets)
-  for (const name of ['melbourne-pois.bin', 'venue-icons.svg']) {
+  for (const name of ['melbourne-pois.bin', 'melbourne-details.bin', 'venue-icons.svg']) {
     const [stem, ext] = name.split('.')
     const size = statSync(join('src', 'data', name)).size
     if (

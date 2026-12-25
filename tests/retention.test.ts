@@ -314,6 +314,99 @@ test('foreground feed updates persist separately, only while followed and newer 
   assert.equal(await save({ ...c, checkedAt: c.checkedAt + 3000 }), false)
 })
 
+test('the first verified Victoria forecast can predate planner receipt without losing its actual timestamp', async () => {
+  const j = example()
+  const now = end - hour
+  const signal = new AbortController().signal
+  const manual: Change = {
+    index: 1,
+    status: 'updated',
+    checkedAt: now,
+    start: j.legs[1].start + 7 * 60000,
+  }
+  const source: Change = {
+    index: 1,
+    status: 'updated',
+    checkedAt: now - 18000,
+    end: j.legs[1].end - 2 * 60000,
+  }
+  await repo.remember(j, [manual], now)
+  await repo.follow(j.id)
+  const original = (await repo.restore()).selected
+  const saved = async () => (await other.library(now + 50)).meta[j.id].changes[0]
+  assert.equal(await repo.saveBroadcast(j.id, [source], signal, now), true)
+  const fresh = await saved()
+  assert.equal(fresh.origin, 'victoria')
+  assert.equal(fresh.status, 'updated')
+  assert.equal(fresh.checkedAt, source.checkedAt)
+  assert.equal(fresh.end, source.end)
+  assert.equal(fresh.start, undefined)
+  assert.equal(fresh.lastDeparture?.start, manual.start)
+  assert.equal(fresh.lastDeparture?.checkedAt, manual.checkedAt)
+  assert.equal(await repo.saveBroadcast(j.id, [source], signal, now), false)
+  assert.equal(
+    await repo.saveBroadcast(j.id, [{ ...source, checkedAt: now - 100000 }], signal, now),
+    false,
+  )
+  assert.deepEqual(await saved(), fresh)
+  assert.deepEqual((await repo.restore()).selected, original)
+})
+
+test('an outstanding Victoria refresh cannot write after alerts are stopped in another tab', async () => {
+  const journey = example(),
+    now = end - hour
+  await repo.remember(journey, [], now)
+  await repo.follow(journey.id)
+  const ticket = await repo.startRefresh(journey.id)
+  assert.ok(ticket)
+  await other.follow(undefined, journey.id)
+  const changes: Change[] = [
+    {
+      index: 1,
+      origin: 'victoria',
+      status: 'updated',
+      checkedAt: now - 12000,
+      end: journey.legs[1].end + 2 * 60000,
+    },
+  ]
+  assert.equal(await repo.updateTrip(journey.id, { ticket, changes }, now), undefined)
+  await repo.follow(journey.id)
+  assert.equal(await repo.updateTrip(journey.id, { ticket, changes }, now), undefined)
+  assert.deepEqual((await repo.library(now)).meta[journey.id].changes, [])
+})
+
+test('racing refreshes preserve a newer Victoria arrival and authoritative closures', async () => {
+  const j = example()
+  const now = end - hour
+  const signal = new AbortController().signal
+  const older: Change = {
+    index: 1,
+    status: 'updated',
+    origin: 'victoria',
+    checkedAt: now - 5000,
+    end: j.legs[1].end,
+  }
+  const direct: Change = { ...older, checkedAt: now - 1000, end: j.legs[1].end + 120000 }
+  await repo.remember(j, [], now)
+  await repo.follow(j.id)
+  await repo.saveBroadcast(j.id, [direct], signal, now)
+  const saved = async () => (await other.library(now + 50)).meta[j.id].changes[0]
+  await repo.updateTrip(j.id, { changes: [older] }, now)
+  assert.deepEqual(await saved(), direct)
+  await repo.updateTrip(j.id, { changes: [{ ...older, origin: undefined, checkedAt: now }] }, now)
+  assert.deepEqual(await saved(), direct)
+  const cancel: Change = { index: 1, status: 'cancelled', checkedAt: now }
+  await repo.updateTrip(j.id, { changes: [cancel] }, now)
+  assert.deepEqual(await saved(), cancel)
+  assert.equal(await repo.saveBroadcast(j.id, [direct], signal, now), false)
+  assert.deepEqual(await saved(), cancel)
+  await repo.updateTrip(j.id, { changes: [direct] }, now)
+  assert.deepEqual(await saved(), cancel)
+  const recovered = { ...direct, checkedAt: now + 92000 }
+  assert.equal(await repo.saveBroadcast(j.id, [recovered], signal, now + 92000), true)
+  assert.deepEqual((await other.library(now + 92000)).meta[j.id].changes[0], recovered)
+})
+
 test('a fresh official closure survives a later HTTP receipt and can be cleared by a newer official feed', async () => {
   const j = example()
   const now = end - hour

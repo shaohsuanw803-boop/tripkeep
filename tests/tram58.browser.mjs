@@ -50,6 +50,8 @@ export async function checkTram58(browser, origin) {
   }
   let clock = now,
     shift = 0,
+    arrivalShift = 4,
+    manualReads = 0,
     stale = false,
     requests = 0,
     queries = 0
@@ -63,7 +65,7 @@ export async function checkTram58(browser, origin) {
       assert.equal(new Headers(init.headers).get('KeyID'), 'fixture-only')
       requests++
       const msg = rt.FeedMessage.create({
-        header: { gtfsRealtimeVersion: '2.0', timestamp: Math.floor(clock / 1000) - (stale ? 150 : 0) },
+        header: { gtfsRealtimeVersion: '2.0', timestamp: Math.floor(clock / 1000) - (stale ? 150 : 15) },
         entity: [
           {
             id: '58-north',
@@ -71,7 +73,11 @@ export async function checkTram58(browser, origin) {
               trip: { tripId: gtfs, startDate: '20261225', startTime: '15:19:00' },
               stopTimeUpdate: [
                 { stopId: '18201', stopSequence: 10, departure: { time: depart / 1000 + shift * 60 } },
-                { stopId: '18546', stopSequence: 20, arrival: { time: arrive / 1000 + shift * 60 } },
+                {
+                  stopId: '18546',
+                  stopSequence: 20,
+                  arrival: { time: arrive / 1000 + arrivalShift * 60 },
+                },
               ],
             },
           },
@@ -116,6 +122,7 @@ export async function checkTram58(browser, origin) {
         return r.continue()
       }
       if (url.hostname === 'api.transitous.org' && url.pathname === '/api/v6/trip') {
+        manualReads++
         assert.equal(url.searchParams.get('tripId'), tripId)
         return r.fulfill({
           json: {
@@ -180,6 +187,13 @@ export async function checkTram58(browser, origin) {
     assert.equal(await page.locator('.routeRow').count(), 0)
     assert.match(await page.locator('.stopCue').last().innerText(), /16:10/)
     await page.clock.fastForward(5500)
+    // A planner receipt is newer than the feed timestamp, even though the
+    // official vehicle observation is the one the passenger should see.
+    inferred = false
+    await button('Refresh').click()
+    await page.locator('.stopCue').filter({ hasText: '16:11' }).waitFor()
+    assert.equal(manualReads, 3)
+    assert.doesNotMatch(await page.locator('.liveStatus').innerText(), /Transport Victoria/)
     connected = true
     await page.evaluate(() => {
       const channel = new BroadcastChannel('tripkeep-service-change')
@@ -194,10 +208,26 @@ export async function checkTram58(browser, origin) {
     assert.equal(await connect.count(), 0)
     assert.deepEqual(
       changes[0].map((c) => [c.status, c.start, c.end]),
-      [['updated', depart, arrive]],
+      [['updated', depart, arrive + 4 * 60000]],
     )
+    await toast.filter({ hasText: /Tram 58 reaches Melbourne Zoo.*16:14.*4 min late/ }).waitFor()
+    assert.doesNotMatch(await toast.innerText(), /departs/)
+    assert.match(await page.locator('.stopCue').first().innerText(), /15:57/)
+    assert.match(await page.locator('.stopCue').last().innerText(), /16:14/)
+    assert.match(await page.locator('.liveStatus').innerText(), /Transport Victoria/)
+    await page.clock.fastForward(5500)
+    const direct = page.waitForResponse('**/api/tripkeep/updates')
+    await button('Refresh').click()
+    await direct
+    await button('Refresh').waitFor()
+    await page.clock.fastForward(1000)
+    assert.equal(await toast.count(), 0)
+    assert.equal(manualReads, 3, 'a matched vehicle needs no second journey-provider request')
+    assert.equal(requests, 1, 'manual checks share the 60-second upstream snapshot')
+    assert.equal(changes.length, 2)
+    assert.match(await page.locator('.liveStatus').innerText(), /Transport Victoria/)
     const next = async (minutes) => {
-      shift = minutes
+      shift = arrivalShift = minutes
       const loaded = page.waitForResponse('**/api/tripkeep/updates')
       await page.clock.fastForward(62000)
       await loaded
@@ -218,13 +248,131 @@ export async function checkTram58(browser, origin) {
     await next(12)
     assert.deepEqual(changes.at(-1), [])
     assert.equal(await toast.count(), 0)
+    await page.clock.fastForward(32000)
+    await page
+      .locator('.activeInfo')
+      .filter({ hasText: /No new estimate/ })
+      .waitFor()
+    assert.doesNotMatch(await page.locator('.liveStatus').innerText(), /Transport Victoria/)
     await button('Stop alerts for this trip').click()
     await page.clock.fastForward(125000)
     assert.equal(requests, 6)
     assert.equal(queries, 1)
     assert.deepEqual(errors, [])
     console.log(
-      'PASS Route 58 replay through GTFS parser, timing change, alert, duplicate suppression, recovery, stale feed and stop',
+      'PASS Route 58 official-first refresh, separate arrival and departure, duplicate suppression, recovery, stale feed and stop',
+    )
+  } finally {
+    await ctx.close()
+  }
+}
+
+// Brearley Parade and Bell Street are consecutive stops. Reproduce the
+// 25 December feed shape, including its sub-minute dwell and the already
+// visible planner delay. This test has no access to a live token.
+export async function checkConfirmed58(browser, origin) {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    timezoneId: 'Australia/Melbourne',
+    locale: 'en-AU',
+    serviceWorkers: 'block',
+  })
+  try {
+    const p = await ctx.newPage()
+    p.setDefaultTimeout(9500)
+    const time = (h) => Date.parse('2026-12-25T06:' + h + 'Z')
+    await p.clock.install({ time: new Date(time('28:04')) })
+    const agency = 'au-vic-Transport-Victoria-metro-trams_'
+    const tram = {
+      mode: 'TRAM',
+      routeShortName: '58',
+      headsign: 'West Coburg',
+      realTime: true,
+      tripId: '20261225_16:29_' + agency + '03-58--11-UL-149434952',
+      from: {
+        name: 'Brearley Pde/Melville Rd #44',
+        stopId: agency + '18564',
+        lat: -37.741966,
+        lon: 144.94513,
+        departure: '2026-12-25T06:37:00Z',
+        scheduledDeparture: '2026-12-25T06:35:00Z',
+        departureTimestampReason: 'PREDICTED',
+      },
+      to: {
+        name: '45-Bell St/Melville Rd',
+        stopId: agency + '18086',
+        lat: -37.740208,
+        lon: 144.94556,
+        arrival: '2026-12-25T06:37:00Z',
+        scheduledArrival: '2026-12-25T06:36:00Z',
+        arrivalTimestampReason: 'PREDICTED',
+      },
+      startTime: '2026-12-25T06:37:00Z',
+      endTime: '2026-12-25T06:37:00Z',
+      scheduledStartTime: '2026-12-25T06:35:00Z',
+      scheduledEndTime: '2026-12-25T06:36:00Z',
+    }
+    let count = 0
+    await ctx.route('**/*', async (route) => {
+      const req = route.request(),
+        u = new URL(req.url())
+      if (u.origin === origin) {
+        if (u.pathname === '/api/tripkeep/features') return route.fulfill({ json: { victoria: true } })
+        if (u.pathname === '/api/tripkeep/updates') {
+          count++
+          const ride = req.postDataJSON().rides[0]
+          assert.equal(ride.tripId, tram.tripId)
+          return route.fulfill({
+            json: [
+              {
+                index: ride.index,
+                status: 'updated',
+                checkedAt: time('27:54'),
+                start: time('37:00'),
+                end: time('37:30'),
+              },
+            ],
+          })
+        }
+        return route.continue()
+      }
+      if (u.hostname === 'api.transitous.org' && u.pathname === '/api/v6/plan')
+        return route.fulfill({ json: { itineraries: [{ transfers: 0, legs: [tram] }] } })
+      return route.abort()
+    })
+    const b = (name) => p.getByRole('button', { name, exact: true })
+    await p.goto(origin + '/?view=map&lang=en')
+    await b('Where to?').click()
+    await p.getByRole('textbox', { name: 'Destination', exact: true }).fill('Bell St/Melville Rd')
+    await p
+      .getByRole('option')
+      .filter({ hasText: /Bell St.*Melville Rd/ })
+      .first()
+      .click()
+    await p.getByRole('textbox', { name: 'Start', exact: true }).fill('Brearley Pde/Melville Rd')
+    await p
+      .getByRole('option')
+      .filter({ hasText: /Brearley Pde.*Melville Rd/ })
+      .first()
+      .click()
+    await p.locator('.routeRow').first().click()
+    const dep = p.locator('.stopCue').first(),
+      arr = p.locator('.stopCue').last(),
+      toast = p.locator('.toast')
+    await dep.filter({ hasText: '17:37' }).waitFor()
+    assert.equal(count, 0)
+    await b('Get alerts for this trip').click()
+    await toast.filter({ hasText: /Tram 58 departs at 17:37.*2 min late/ }).waitFor()
+    assert.match(await dep.innerText(), /17:37:00/)
+    assert.match(await arr.innerText(), /17:37:30/)
+    await p.clock.fastForward(4800)
+    await b('Refresh').click()
+    await b('Refresh').waitFor()
+    await p.waitForTimeout(380)
+    assert.equal(count, 2)
+    assert.equal(await toast.count(), 0)
+    console.log(
+      'PASS Official confirmation of a forecast shown in the initial preview, seconds on adjacent stops and no repeat on refresh',
     )
   } finally {
     await ctx.close()

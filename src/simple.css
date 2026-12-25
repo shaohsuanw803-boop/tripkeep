@@ -199,6 +199,13 @@
   border-radius: 8px;
   text-align: left;
 }
+.rideGroup .stopCue.preciseStop {
+  grid-template-columns: 68px 14px auto minmax(0, 1fr);
+}
+.preciseStop .stopClock strong {
+  font-size: 13px;
+  white-space: nowrap;
+}
 .stopCue .stopClock,
 .stopCue .stopAction,
 .stopCue b {
@@ -212,6 +219,25 @@
   font-size: 14px;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
+}
+.stopClock :is(.clockLive,.clockTimetable) {
+  color:var(--muted);
+  font-weight: 670;
+  font-size: 10.5px;
+  line-height:1.28;
+}
+.stopClock .clockLive {
+  color:var(--brand);
+  display:flex;
+  align-items:center;
+  gap:4px;
+}
+.stopClock .clockLive::before{
+  content:'';
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:var(--brand);
 }
 .stopClock s {
   font-size: 11px;

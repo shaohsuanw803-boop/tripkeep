@@ -317,6 +317,29 @@ export function Settings({
           )}
         </p>
         <p className="muted">
+          {tr(
+            'The first place you open downloads a public directory. This browser can keep two versions and up to 12 viewed photos for 30 days. Tap a photo credit to check its source and licence.',
+            '首次打开地点时会下载公开目录。浏览器可缓存两个版本和最多 12 张已查看的照片，保留 30 天。点击照片署名可查看来源与许可。',
+          )}
+        </p>
+        <p className="muted">
+          {tr(
+            'Asking for weather or daylight sends only the place’s approximate coordinates (rounded to 0.01°) to ',
+            '查询天气或日照时，仅将地点坐标（四舍五入至 0.01°）发送至 ',
+          )}
+          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+            Open-Meteo
+          </a>
+          {' ('}
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+            CC BY 4.0
+          </a>
+          {tr(
+            '). Results stay in this tab for 15 minutes. If a refresh fails, an earlier reading under an hour old can appear with its time. External links open the provider’s site.',
+            '）。结果在当前标签页内复用 15 分钟。如刷新失败，会标明时间并显示一小时内的旧数据。外部链接将打开相应服务的网站。',
+          )}
+        </p>
+        <p className="muted">
           {tr('Routes use', '在线查路使用')}{' '}
           <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer">
             Transitous · Transport Victoria

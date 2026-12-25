@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { lstatSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -8,11 +9,58 @@ export interface VictoriaStore {
   forget(): void
 }
 
+export type VictoriaSaveIssue = 'access' | 'protection' | 'conflict' | 'verify' | 'save'
+
+class ProtectionError extends Error {}
+
+function storageProblem(error: unknown): VictoriaSaveIssue {
+  if (error instanceof ProtectionError) return 'protection'
+  if (error && typeof error === 'object' && 'code' in error) {
+    if (error.code === 'EEXIST') return 'conflict'
+    if (['EACCES', 'EPERM', 'EROFS', 'ENOSPC'].includes(String(error.code))) return 'access'
+  }
+  return 'save'
+}
+
+// Keep the verified string inside the current server session. The browser gets
+// only an unrelated revision ID, so an old tab cannot save a replacement key.
+export function victoriaSession(store: VictoriaStore, token: string) {
+  let wrote = false
+  function verify(): VictoriaSaveIssue | undefined {
+    try {
+      const current = store.read()
+      if (current !== token) return current === undefined ? 'verify' : 'conflict'
+    } catch {
+      return 'verify'
+    }
+  }
+  return {
+    revision: randomUUID(),
+    verify,
+    save(): VictoriaSaveIssue | undefined {
+      try {
+        const current = store.read()
+        if (current === token) return
+        if (current !== undefined) return 'conflict'
+        store.save(token)
+        wrote = true
+      } catch (error) {
+        return storageProblem(error)
+      }
+      // The new value must survive the same read and decrypt path used on startup.
+      return verify()
+    },
+    forget(remembered: boolean) {
+      if ((wrote || remembered) && store.read() === token) store.forget()
+    },
+  }
+}
+
 // Use the current Windows account's Data Protection API. No token in the
 // command line, inherited environment, log, browser storage or client build.
 function protect(value: string, encrypt: boolean) {
   const system = process.env.SystemRoot
-  if (!system) throw new Error('Windows protection unavailable')
+  if (!system) throw new ProtectionError('Windows protection unavailable')
   const command = [
     "$ErrorActionPreference='Stop'",
     'Add-Type -AssemblyName System.Security',
@@ -42,7 +90,7 @@ function protect(value: string, encrypt: boolean) {
       },
     },
   )
-  if (child.status !== 0 || !child.stdout) throw new Error('Windows protection failed')
+  if (child.status !== 0 || !child.stdout) throw new ProtectionError('Windows protection failed')
   return child.stdout
 }
 

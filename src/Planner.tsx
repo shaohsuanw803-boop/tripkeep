@@ -1,6 +1,15 @@
+import { usePlaceViewer } from './PlaceViewer.tsx'
+import type { VenueKind } from './venueData.ts'
 import { localOnlyTerm } from './venueData.ts'
 import { routeRequest } from './routeRequest.ts'
-import { PlaceHints, Distance, useSuggestions, type Hint } from './PlaceHints.tsx'
+import {
+  PlaceHints,
+  InfoButton,
+  PublicInfo,
+  Distance,
+  useSuggestions,
+  type Hint,
+} from './PlaceHints.tsx'
 import { originFor, relativeTo, type SearchOrigin } from './searchOrigin.ts'
 import { tr, english, language, savedLabel, displayName, placeLabel, matchReason } from './language.ts'
 import { useEffect, useMemo, useRef, useState, useLayoutEffect, type RefObject } from 'react'
@@ -57,6 +66,7 @@ export type MapSearch = {
   result: boolean
   options?: Point[]
   matches?: Point[]
+  venueKinds?: VenueKind[]
 }
 export function Planner({
   home = false,
@@ -169,6 +179,8 @@ export function Planner({
   const routeAfterPick = useRef(false)
   const [pickedStart, setPickedStart] = useState<PlaceCandidate>()
   const [spokenFields, setSpokenFields] = useState([!!spokenRoute?.from, !!firstText])
+  const { open: openPlace } = usePlaceViewer()
+  const [venueKinds, setVenueKinds] = useState<VenueKind[]>()
   const [fields, setFields] = useState(() => {
     const previous = restore?.fields ?? seed.map((p) => p?.name ?? '')
     if (spokenRoute) return [spokenRoute.from ?? '', spokenRoute.to]
@@ -270,6 +282,7 @@ export function Planner({
     pendingMatches.current = undefined
     setBusy(false)
     setHits(null)
+    setVenueKinds(undefined)
     setError('')
     if (!keepSelection) {
       setPickedStart(undefined)
@@ -568,8 +581,9 @@ export function Planner({
       result: showing,
       options,
       matches: hits?.length ? hits : undefined,
+      venueKinds,
     })
-  }, [home, points, picks, focused, showing, shortcut, busy, favorites, onMapChange, hits])
+  }, [home, points, picks, focused, showing, shortcut, busy, favorites, onMapChange, hits, venueKinds])
   useEffect(() => {
     if (!routeAfterPick.current) return
     routeAfterPick.current = false
@@ -864,6 +878,9 @@ export function Planner({
       !h.corrected &&
       h.title.toLowerCase() === raw.trim().toLowerCase(),
   )
+  function details(point: Point, kind: VenueKind) {
+    openPlace({ place: { point, kind }, focused, choose: (i) => select(i, point) })
+  }
   function chooseHint(item: Hint) {
     select(focused, item.point, item.favoriteId, item.kind === 'recent')
     if (!fields[1 - focused]) input.current[1 - focused]?.focus({ preventScroll: true })
@@ -988,6 +1005,7 @@ export function Planner({
     if (!confirmed && !otherTerm && exactHint.length === 1) return chooseHint(exactHint[0])
     if (localGroup) {
       invalidate()
+      setVenueKinds(mapChoices.map((h) => h.venue!))
       setHits(mapChoices.map((h) => h.point))
       return
     }
@@ -1165,6 +1183,7 @@ export function Planner({
             active={hints.active}
             origin={origin}
             select={chooseHint}
+            details={(h) => h.venue && details(h.point, h.venue)}
             showGroup={localGroup ? () => submit(true) : undefined}
           />
         )}
@@ -1177,19 +1196,22 @@ export function Planner({
           </p>
         )}
         {!hits?.length && !busy && shortcut.kind === 'place' && (
-          <button
-            className="listItem placeRow matchedPlace placeCandidate"
-            type="button"
-            onClick={() => submit(true)}
-          >
-            <PlaceIcon label={shortcut.place.label} />
-            <span>
-              {savedLabel(shortcut.place.label)}
-              <small>{placeName(shortcut.place.point)}</small>
-            </span>
-            {!demoMode && <Distance origin={origin} point={shortcut.place.point} />}
-            <ChevronRight size={16} />
-          </button>
+          <div className="branchMatch">
+            <button
+              className="listItem placeRow matchedPlace placeCandidate"
+              type="button"
+              onClick={() => submit(true)}
+            >
+              <PlaceIcon label={shortcut.place.label} />
+              <span>
+                {savedLabel(shortcut.place.label)}
+                <small>{placeName(shortcut.place.point)}</small>
+              </span>
+              {!demoMode && <Distance origin={origin} point={shortcut.place.point} />}
+              <ChevronRight size={16} />
+            </button>
+            {!demoMode && <PublicInfo point={shortcut.place.point} show={details} />}
+          </div>
         )}
         {!busy && shortcut.kind === 'choose' && (
           <div className="placeChoices">
@@ -1208,43 +1230,47 @@ export function Planner({
                       (unresolved === 1 ? tr('destination', '终点') : tr('start', '起点'))}
             </p>
             {shortcut.choices.map((candidate, i) => (
-              <button
-                className="listItem placeRow placeCandidate"
-                type="button"
-                key={candidate.favoriteId ?? i}
-                onClick={() => choosePlace(candidate)}
-              >
-                {candidate.favoriteId ? (
-                  <PlaceIcon label={candidate.label} />
-                ) : (
-                  <MapPin size={18} aria-hidden />
-                )}
-                <span>
-                  <b>
-                    {placeLabel(candidate)}
-                    {candidate.point.name.includes(' · ') &&
-                    !candidate.label
-                      .toLowerCase()
-                      .includes(candidate.point.name.split(' · ').at(-1)!.toLowerCase())
-                      ? ' · ' + candidate.point.name.split(' · ').at(-1)
-                      : ''}
-                  </b>
-                  {candidate.reason !== '本地地名' && (
-                    <em>
-                      {matchReason(candidate.reason)}
-                      {candidate.favoriteId &&
-                        recentIds?.includes(candidate.favoriteId) &&
-                        tr(' · Recent', ' · 近期选过')}
-                    </em>
+              <div className="branchMatch" key={candidate.favoriteId ?? i}>
+                <button
+                  className="listItem placeRow placeCandidate"
+                  type="button"
+                  onClick={() => choosePlace(candidate)}
+                >
+                  {candidate.favoriteId ? (
+                    <PlaceIcon label={candidate.label} />
+                  ) : (
+                    <MapPin size={18} aria-hidden />
                   )}
-                  {(!english ||
-                    candidate.favoriteId ||
-                    !candidate.point.name.includes(' · ') ||
-                    candidate.point.detail) && <small>{placeName(candidate.point)}</small>}
-                </span>
-                {!demoMode && <Distance origin={origin} point={candidate.point} />}
-                <ChevronRight size={16} aria-hidden />
-              </button>
+                  <span>
+                    <b>
+                      {placeLabel(candidate)}
+                      {candidate.point.name.includes(' · ') &&
+                      !candidate.label
+                        .toLowerCase()
+                        .includes(candidate.point.name.split(' · ').at(-1)!.toLowerCase())
+                        ? ' · ' + candidate.point.name.split(' · ').at(-1)
+                        : ''}
+                    </b>
+                    {candidate.reason !== '本地地名' && (
+                      <em>
+                        {matchReason(candidate.reason)}
+                        {candidate.favoriteId &&
+                          recentIds?.includes(candidate.favoriteId) &&
+                          tr(' · Recent', ' · 近期选过')}
+                      </em>
+                    )}
+                    {(!english ||
+                      candidate.favoriteId ||
+                      !candidate.point.name.includes(' · ') ||
+                      candidate.point.detail) && <small>{placeName(candidate.point)}</small>}
+                  </span>
+                  {!demoMode && <Distance origin={origin} point={candidate.point} />}
+                  <ChevronRight size={16} aria-hidden />
+                </button>
+                {!demoMode && !shortcut.start && !shortcut.choosingOrigin && (
+                  <PublicInfo point={candidate.point} show={details} />
+                )}
+              </div>
             ))}
             <button
               className="link"
@@ -1417,17 +1443,22 @@ export function Planner({
             {!demoMode && <small>{relativeTo(origin)}</small>}
           </h4>
           {hits.map((p, i) => (
-            <button className="listItem" key={i} onClick={() => chooseMatch(p)}>
-              <span aria-hidden className="matchNumber">
-                {i + 1}
-              </span>
-              <span>
-                {displayName(p.name)}
-                <small>{p.detail || [p.lat.toFixed(4), p.lon.toFixed(4)].join(', ')}</small>
-              </span>
-              {!demoMode && <Distance origin={origin} point={p} />}
-              <ChevronRight />
-            </button>
+            <div className={venueKinds?.[i] ? 'hintLine hasProfile' : 'matchLine'} key={i}>
+              <button className="listItem" type="button" onClick={() => chooseMatch(p)}>
+                <span aria-hidden className="matchNumber">
+                  {i + 1}
+                </span>
+                <span>
+                  {displayName(p.name)}
+                  <small>{p.detail || [p.lat.toFixed(4), p.lon.toFixed(4)].join(', ')}</small>
+                </span>
+                {!demoMode && <Distance origin={origin} point={p} />}
+                {!venueKinds?.[i] && <ChevronRight />}
+              </button>
+              {venueKinds?.[i] && (
+                <InfoButton hint={{ point: p }} onShow={() => details(p, venueKinds[i])} />
+              )}
+            </div>
           ))}
           <button
             className="link backLink"

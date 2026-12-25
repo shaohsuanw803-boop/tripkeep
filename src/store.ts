@@ -465,6 +465,11 @@ export async function updateTrip(
       return
     }
     await state.delete(requestKey(id))
+    // Consent may have changed in another window while Refresh was running.
+    if (change.changes.some((c) => c.origin === 'victoria') && (await state.get('followed')) !== id) {
+      await tx.done
+      return
+    }
   }
   const before = metadata(await state.get(metaKey(id)))
   if (j.source === 'live' && 'changes' in change) await state.put(String(now), checkedKey(id))
@@ -764,7 +769,11 @@ export async function saveBroadcast(id: string, items: Change[], signal: AbortSi
       continue
     const closed = item.status === 'cancelled' || item.status === 'skipped'
     // Official feed timestamps can precede the completion of a manual refresh.
-    if (item.checkedAt <= (old?.checkedAt ?? 0) && (!closed || old?.origin === 'victoria')) continue
+    if (
+      item.checkedAt <= (old?.checkedAt ?? 0) &&
+      (old?.origin === 'victoria' || item.status === 'unknown')
+    )
+      continue
     if (
       old &&
       old.origin !== 'victoria' &&

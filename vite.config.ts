@@ -52,6 +52,7 @@ export default defineConfig({
         // The speech runtime and Mandarin model are loaded on the first explicit voice gesture.
         globIgnores: [
           '**/node_modules/**/*',
+          '**/melbourne-details-*.bin',
           '**/voice-model-*.js',
           '**/localSpeech-*.js',
           '**/vosk-*.js',
@@ -59,6 +60,27 @@ export default defineConfig({
           '**/apple-touch-icon.png',
         ],
         runtimeCaching: [
+          // Fetch only the pictured places the rider opens.
+          {
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin && /^\/assets\/[\w-]+\.jpg$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'tripkeep-place-photos-v1',
+              expiration: { maxEntries: 12, maxAgeSeconds: 30 * 86400 },
+            },
+          },
+          // Immutable, public local directory. Only cache it after opening a place.
+          // Old hashes are bounded, weather and connection endpoints are excluded.
+          {
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin && /^\/assets\/melbourne-details-[\w-]+\.bin$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'tripkeep-place-contacts-v1',
+              expiration: { maxEntries: 2, maxAgeSeconds: 30 * 86400 },
+            },
+          },
           {
             urlPattern: ({ url, sameOrigin }) =>
               sameOrigin && /^\/assets\/(?:voice-model|localSpeech|vosk)-[^/]+\.js$/.test(url.pathname),

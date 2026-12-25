@@ -1,3 +1,4 @@
+import { guideFor } from './guideLookup.ts'
 import MiniSearch from 'minisearch'
 import { city, district, guideWeight } from './venueOrder.ts'
 import { distance } from '@turf/distance'
@@ -89,12 +90,20 @@ const words = (s: string) =>
     .map((w) => short.get(w) ?? w)
 export function venueIndex(rows: Venue[]) {
   const groups = new Map<VenueKind, number[]>()
+  const names = new Map<number, string[]>()
   const index = new MiniSearch<Entry>({ fields: ['name', 'alias', 'area'], tokenize: words })
   rows.forEach(([name, , , kind, area, address, , alias], id) => {
     const ids = groups.get(kind) ?? []
     ids.push(id)
     groups.set(kind, ids)
-    index.add({ id, name, alias, area: [area, address].filter(Boolean).join(' ') })
+    const guide = guideFor({ kind, point: describeVenue(rows[id]) })
+    if (guide) names.set(id, [guide.name, ...(guide.aliases ?? [])].map(normalize))
+    index.add({
+      id,
+      name,
+      alias: [alias, ...(guide?.aliases ?? [])].filter(Boolean).join(' '),
+      area: [area, address].filter(Boolean).join(' '),
+    })
   })
   return (query: string, origin: VenueOrigin = noOrigin): MatchPlace[] => {
     if (query.length > 96 || query.trim().length < 2) return []
@@ -112,10 +121,19 @@ export function venueIndex(rows: Venue[]) {
       // For generic categories the nearest useful options matter most. A
       // linked encyclopaedia entry breaks close ties. This is not footfall.
       const priority = exact ? 0 : kinds?.includes(kind) ? 1 : 2
+      // Between equally named branches, prefer a usable address or an
+      // operator-verified menu. Never invent popularity or override 'near me'.
+      if (exact && !nearest) quality *= (rows[id][5] ? 1.25 : 1) * (names.has(id) ? 1.6 : 1)
       const score = nearest
         ? 1 / (1 + km)
         : (quality * (1 + signal * 0.22)) / (1 + km / (kinds?.includes('beach') ? 6 : 2))
       scored.push({ id, priority, score, km })
+    }
+    // Handle a proper name ending in a category, e.g. "Luna Park".
+    // A venue's actual category can be different from its last word.
+    if (text && kinds) {
+      for (const hit of index.search(q, { fields: ['name'], combineWith: 'AND' }))
+        if (normalize(rows[hit.id][0]) === q) candidate(hit.id, 1, true)
     }
     if (!text && kinds) {
       for (const kind of kinds)
@@ -149,18 +167,24 @@ export function venueIndex(rows: Venue[]) {
         })
         corrected = true
       }
+      const already = new Set(scored.map((row) => row.id))
       for (const hit of hits) {
+        if (already.has(hit.id)) continue
         const name = normalize(rows[hit.id][0])
-        const exact = name === q || name === text
+        const exact = name === q || name === text || !!names.get(hit.id)?.includes(q)
         candidate(hit.id, exact ? 1 : hit.score * (name.startsWith(q) ? 1.5 : 1), exact)
       }
     }
+    // Preserve full aliases that include an ambiguous category, for example
+    // "St Kilda Luna Park" where the venue is an attraction, not a public park.
+    for (const [id, terms] of names)
+      if (terms.includes(q) && !scored.some((c) => c.id === id)) candidate(id, 1, true)
     scored.sort((a, b) => a.priority - b.priority || b.score - a.score || a.km - b.km || a.id - b.id)
     return scored.slice(0, 36).map(({ id, priority }) => ({
       point: describeVenue(rows[id]),
       kind: 'venue',
       venue: rows[id][3],
-      corrected,
+      corrected: corrected && priority !== 0,
       group: !!kinds,
       exact: priority === 0,
     }))

@@ -20,11 +20,17 @@ export function TripStatus({ j, now, changes, refresh, busy, ended, canRecheck, 
   if (j.source === 'demo') return null
   const stale = changes.some((c) => !isFresh(c, now) || c.status === 'unknown')
   const checked = changes.filter((c) => isFresh(c, now) && c.status !== 'unknown')
+  const official =
+    checked.length > 0 &&
+    checked.every((item) => item.origin === 'victoria') &&
+    !stale &&
+    !ended &&
+    lookup === 'ready'
   const checkedAt = checked.length ? Math.min(...checked.map((c) => c.checkedAt)) : undefined
   return (
     <div className="liveStatus">
       <span role="status">
-        {day(j.legs[0].start)} ·{' '}
+        {official ? tr('Transport Victoria', '维州交通') : day(j.legs[0].start)} ·{' '}
         {ended
           ? tr('Original plan', '原计划')
           : lookup !== 'ready'

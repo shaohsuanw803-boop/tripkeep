@@ -1,14 +1,17 @@
 """Build Tripkeep's OpenStreetMap place layer, kept separate from the stop data.
 
-python -B scripts/build_pois.py victoria-latest.osm.pbf
+python -B scripts/build_pois.py victoria-latest.osm.pbf [--details-only]
+The optional flag checks the existing place catalogue and writes only its details.
 Requires osmium 4.4.0 and shapely 2.2.0. See THIRD_PARTY.md for ODbL notices.
 """
 from collections import Counter
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
+import argparse
+import re
 import gzip
 import json
 import os
-import sys
 os.environ.setdefault("OSMIUM_POOL_THREADS", "1")
 import osmium as osm
 from shapely import Point, LineString, MultiLineString, STRtree, build_area, box
@@ -67,7 +70,105 @@ def category(t):
         return "sight"
 
 
-def feature(t):
+# Only project the known community-contributed tags. Never pass raw tags or
+# unbounded descriptions to the UI, including names of private contacts.
+WEB = {
+    "website": ("website", "contact:website", "url"),
+    "menu": ("website:menu", "menu:website", "menu:url", "contact:menu", "menu"),
+    "booking": ("website:booking", "booking:website", "website:reservation",
+                "reservation:website", "website:tickets", "tickets:website",
+                "reservation:url", "booking:url", "booking", "reservation"),
+}
+FLAGS = {
+    "wheelchair": ("wheelchair", {"yes", "no", "limited", "designated"}),
+    "fee": ("fee", {"yes", "no", "donation"}),
+    "takeaway": ("takeaway", {"yes", "no", "only"}),
+    "delivery": ("delivery", {"yes", "no", "only"}),
+    "outdoor": ("outdoor_seating", {"yes", "no", "only"}),
+    "vegan": ("diet:vegan", {"yes", "no", "only", "limited"}),
+    "vegetarian": ("diet:vegetarian", {"yes", "no", "only", "limited"}),
+    "internet": ("internet_access", {"yes", "no", "wlan", "wired", "terminal"}),
+}
+HOST = re.compile(
+    r"(?:(?!-)[a-z0-9-]{1,63}(?<!-)\.)+[a-z]{2,24}", re.ASCII | re.I
+)
+UNSAFE = re.compile(r'[\x00-\x1f\x7f<>\u200b-\u200f\u202a-\u202e\u2066-\u2069]')
+
+
+def public_url(raw):
+    """Keep an explicitly mapped web link. Never infer a site from the name."""
+    # Select the first explicitly tagged site in semicolon-delimited URL lists.
+    raw = re.split(r";\s*(?=https?://)", raw.strip(), maxsplit=1, flags=re.I)[0]
+    if (not raw or len(raw) > 512 or UNSAFE.search(raw) or "\\" in raw
+            or re.search(r'\s|["\x60]|%(?:0[aAdD]|00)', raw)):
+        return
+    try:
+        parsed = urlsplit(raw)
+    except ValueError:
+        return
+    if parsed.scheme not in {"https", "http"} or not HOST.fullmatch(parsed.netloc):
+        return
+    if re.search(r"https?://", parsed.path, re.I) and parsed.hostname != "web.archive.org":
+        return
+    if parsed.netloc.lower().endswith((".internal", ".local", ".localhost", ".test", ".example",
+                                      ".invalid", ".lan", ".home", ".onion")):
+        return
+    # Drop marketing tags and reject URLs with session or credential parameters.
+    query = []
+    for param in parsed.query.split("&"):
+        key = unquote(param.partition("=")[0]).lower()
+        if any(word in key for word in ("token", "secret", "password", "session", "api_key", "apikey")):
+            return
+        if not key.startswith("utm_") and key not in {"gclid", "fbclid", "msclkid"}:
+            query.append(param)
+    return parsed._replace(query="&".join(query)).geturl()
+
+
+def details(tags, osm_id):
+    record = {"osm": osm_id}
+    for field, choices in WEB.items():
+        for key in choices:
+            if key in tags and (url := public_url(tags[key])):
+                record[field] = url
+                break
+    for field, (key, allowed) in FLAGS.items():
+        if tags.get(key) in allowed:
+            record[field] = tags[key]
+    for key in ("phone", "contact:phone"):
+        phone = tags.get(key, "").split(";")[0].strip()
+        if (re.fullmatch(r"\+?[0-9(][\d ().-]{4,28}", phone, re.ASCII)
+                and 6 <= len(re.sub("[^0-9]", "", phone)) <= 15):
+            record["phone"] = phone
+            break
+    for field, key, limit in (("brand", "brand", 90), ("hours", "opening_hours", 340),
+                              ("cuisine", "cuisine", 120)):
+        value = " ".join(tags.get(key, "").split())
+        if (value and len(value) <= limit and not UNSAFE.search(value)
+                and value.casefold() not in {"yes", "no", "unknown", "other", "none"}):
+            record[field] = value
+    for field, key, pattern in (("postcode", "addr:postcode", r"[0-9]{4}"),
+                                ("wikidata", "wikidata", r"Q[1-9][0-9]{0,13}"),
+                                ("wikipedia", "wikipedia", r"[a-z]{2,3}:[^#?]{1,180}")):
+        value = tags.get(key, "").strip()
+        if re.fullmatch(pattern, value) and not UNSAFE.search(value):
+            record[field] = value
+    return record
+
+
+def detail_key(row):
+    name, lat, lon, kind = row[:4]
+    return f"{kind}|{lat:.5f}|{lon:.5f}|{name}"
+
+
+def write_details(records, path):
+    data = json.dumps({"version": 1, "rows": records}, separators=(",", ":"),
+                      ensure_ascii=False).encode("utf8")
+    path.write_bytes(gzip.compress(data, compresslevel=8, mtime=0))
+    print("Details", Counter(k for item in records.values() for k in item))
+    print("Plain", len(data), "packed", path.stat().st_size)
+
+
+def feature(t, osm_id):
     kind = category(t)
     if not kind:
         return
@@ -87,7 +188,7 @@ def feature(t):
     alias = alias.replace("_", " ").replace(";", " ")[:60]
     if alias in {"yes", "no", "unknown", "other", kind} or alias.lower() in name.lower():
         alias = ""
-    return name, kind, area, address[:90], relevance, alias
+    return name, kind, area, address[:90], relevance, alias, details(t, osm_id)
 
 
 def extract(filename):
@@ -97,7 +198,7 @@ def extract(filename):
     for rel in osm.FileProcessor(filename, osm.osm.RELATION).with_filter(osm.filter.KeyFilter(*keys, "admin_level")):
         t = dict(rel.tags)
         suburb = t.get("admin_level") == "9" and t.get("boundary") == "administrative" and t.get("name")
-        meta = feature(t)
+        meta = feature(t, f"relation/{rel.id}")
         if not suburb and (not meta or t.get("type") not in {"multipolygon", "boundary"}):
             continue
         ids = [m.ref for m in rel.members if m.type == 'w' and m.role in {"", "outer", "inner"}]
@@ -106,7 +207,7 @@ def extract(filename):
             (boundaries if suburb else relations).append((ids, suburb or meta))
     paths, sites, wanted_nodes = {}, [], set()
     for way in osm.FileProcessor(filename, osm.osm.WAY).with_filter(osm.filter.KeyFilter(*keys)):
-        meta = feature(dict(way.tags))
+        meta = feature(dict(way.tags), f"way/{way.id}")
         if not meta:
             continue
         ids = [n.ref for n in way.nodes]
@@ -152,7 +253,7 @@ def extract(filename):
     def add(p, meta):
         if not region.covers(p):
             return
-        name, kind, area, address, rank, alias = meta
+        name, kind, area, address, rank, alias, record = meta
         if not area:
             found = tree.query(p, predicate="within")
             if len(found):
@@ -165,7 +266,7 @@ def extract(filename):
                     area = labels[idx]
                     break
         lat, lon = round(p.y, 5), round(p.x, 5)
-        row = [name, lat, lon, kind, area, address, rank, alias]
+        row = [name, lat, lon, kind, area, address, rank, alias, record]
         # Collapse duplicate node/area tags on the same premises, not branches.
         key = (kind, name.casefold(), area, round(lat, 4), round(lon, 4))
         if key not in rows or (rank, len(address)) > (rows[key][6], len(rows[key][5])):
@@ -182,7 +283,7 @@ def extract(filename):
     del locations, paths
     for node in osm.FileProcessor(filename, osm.osm.NODE).with_filter(osm.filter.KeyFilter(*keys)):
         if node.location.valid():
-            meta = feature(dict(node.tags))
+            meta = feature(dict(node.tags), f"node/{node.id}")
             if meta:
                 add(Point(node.location.lon, node.location.lat), meta)
     # A mapped marketplace can contain separate halls tagged with the
@@ -204,13 +305,30 @@ def write(rows, target):
     print(len(rows), "places,", len(set(r[4] for r in rows if r[4])), "suburbs", counts)
     print([r[0] for r in rows if r[3] == "beach" and 144.85 < r[2] < 145.08 and r[1] > -38.0])
     assert len(rows) > 15000 and counts["fuel"] > 200 and counts["beach"] >= 20
-    for row in rows:
-        while len(row) > 4 and not row[-1]:
-            row.pop()
     data = json.dumps(rows, separators=(",", ":"), ensure_ascii=False).encode("utf8")
     target.write_bytes(gzip.compress(data, compresslevel=8, mtime=0))
     print("Plain", len(data), "packed", target.stat().st_size)
 
 
 if __name__ == "__main__":
-    write(extract(sys.argv[1]), Path(__file__).resolve().parents[1] / "src/data/melbourne-pois.bin")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", help="Path to the Victoria OSM PBF")
+    parser.add_argument("--details-only", action="store_true", help="Keep the existing search catalogue")
+    args = parser.parse_args()
+    directory = Path(__file__).resolve().parents[1] / "src/data"
+    catalogue = directory / "melbourne-pois.bin"
+    rows = extract(args.source)
+    records = {}
+    for row in rows:
+        key = detail_key(row)
+        if key in records:
+            raise ValueError(f"Ambiguous place key: {key}")
+        records[key] = row.pop()
+        while len(row) > 4 and not row[-1]:
+            row.pop()
+    if args.details_only:
+        if json.loads(gzip.decompress(catalogue.read_bytes())) != rows:
+            raise ValueError("PBF and existing search catalogue differ. Use the matching extract.")
+    else:
+        write(rows, catalogue)
+    write_details(records, directory / "melbourne-details.bin")

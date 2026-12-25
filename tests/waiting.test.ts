@@ -363,6 +363,35 @@ test('an actionable departure wins over a tram leaving in seconds and reservatio
   assert.equal(check([{ ...row(), reservation: undefined }]), undefined)
 })
 
+test('a quiet boarding time never masks a significant arrival forecast or its correction', () => {
+  const now = leg.start - min
+  const data = { index: 3, checkedAt: now, status: 'updated' as const }
+  for (const start of [undefined, leg.start, leg.start + min]) {
+    for (const shift of [-2, -1, 2, 6]) {
+      const c = { ...data, start, end: leg.end + shift * min }
+      const report = reportFor(j, [c], now)
+      assert.equal(report?.shift, shift)
+      assert.equal(report?.key, j.id + ':3:arrival')
+      assert.match(report!.text, /到下车站/)
+      assert.doesNotMatch(report!.text, /发车/)
+    }
+    const quiet = { ...data, start, end: leg.end }
+    const events = reportsFor(j, [quiet], now)
+    assert.equal(reportFor(j, [quiet], now), undefined)
+    const recovery = events.find((r) => r.key.endsWith(':arrival'))
+    assert.ok(recovery?.correctionOnly)
+    assert.equal(spokenUpdate(recovery), undefined)
+    assert.match(spokenUpdate(recovery, 6) ?? '', /到下车站.*早 6 分钟/)
+  }
+  const same = { ...data, start: leg.start + 5 * min, end: leg.end + 5 * min }
+  const delayed = reportsFor(j, [same], now)
+  assert.equal(delayed.length, 1)
+  assert.ok(delayed[0].key.endsWith(':departure'))
+  const later = leg.start + 6 * min
+  assert.equal(reportFor(j, [{ ...same, checkedAt: later }], later), undefined)
+  assert.equal(reportFor(j, [{ ...same, checkedAt: later, end: leg.end + 8 * min }], later)?.shift, 8)
+})
+
 test('quiet return to schedule is only spoken to correct a prior notice', () => {
   const observed = { index: 3, status: 'updated' as const, checkedAt: leg.start - min, start: leg.start }
   const quiet = reportsFor(j, [observed], leg.start - min)[0]

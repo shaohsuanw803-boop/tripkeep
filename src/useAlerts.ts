@@ -50,7 +50,22 @@ export function useAlerts(
         tr(' min', ' 分钟'),
     })
   }
-  const signature = queue.map((r) => r.key + '/' + (r.shift ?? '')).join('|')
+  // A preview may already contain the planner's prediction. When a rider
+  // switches on alerts, a matching direct Transport Victoria confirmation
+  // should still be heard once. Keep the same receipt key across sources
+  // and polls so an already-announced prediction cannot be repeated.
+  const official = changes
+    .filter((c) => c.origin === 'victoria' && isFresh(c, now))
+    .map((c) => j.id + ':' + c.index + ':')
+  const signature = queue
+    .map(
+      (r) =>
+        r.key +
+        '/' +
+        (r.shift ?? '') +
+        (official.some((key) => r.key.startsWith(key)) ? '/confirmed' : ''),
+    )
+    .join('|')
   const immediate =
     queue.some((r) => r.score > 0 && !r.correctionOnly) ||
     ['skipped', 'cancelled'].includes(assessment.level)

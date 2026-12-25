@@ -107,7 +107,8 @@ export function createCatalogue(rows: CatalogueRow[]) {
         // have a different bus stop when the street names are reversed.
         exact:
           kind === 'tram' &&
-          words(name.replace(/\s*#[a-z]?\d+[a-z]?$/i, '')).join(' ') === parts.join(' '),
+          (words(name).join(' ') === parts.join(' ') ||
+            words(name.replace(/\s*#[a-z]?\d+[a-z]?$/i, '')).join(' ') === parts.join(' ')),
         corrected,
       })
       if (matches.length === 48) break

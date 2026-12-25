@@ -1,9 +1,10 @@
+import { venueKey, type PublicVenue, type VenueDetails } from './venueFacts.ts'
 import data from './data/melbourne-pois.bin?url'
 import type { MatchPlace } from './placeCatalogue.ts'
-import type { Area, Venue, VenueOrigin } from './venueData.ts'
+import { describeVenue, type Area, type Venue, type VenueOrigin } from './venueData.ts'
 
 // Keep a single public index per tab, shared by the map and both search fields.
-type Reply = { id: number; rows?: Venue[]; matches?: MatchPlace[] }
+type Reply = { entry?: VenueDetails; id: number; rows?: Venue[]; matches?: MatchPlace[] }
 let worker: Worker | undefined,
   serial = 0
 const waiting = new Map<number, (result: Reply) => void>()
@@ -53,6 +54,18 @@ export function suggestPlaces(term: string, anchor: VenueOrigin, done: (places: 
   return ask({ type: 'search', term, origin: { lat: anchor.lat, lon: anchor.lon } }, (r) =>
     done(r.matches ?? []),
   )
+}
+export function branchDetails(place: PublicVenue, done: (record?: VenueDetails) => void) {
+  return ask({ type: 'detail', key: venueKey(place.kind, place.point) }, (r) => done(r.entry))
+}
+export function publicBranch(point: PublicVenue['point'], done: (place?: PublicVenue) => void) {
+  const { lat, lon, name } = point
+  return ask({ type: 'identify', pin: { lat, lon } }, (r) => {
+    const rows = r.rows?.filter((row) => row[0] === name && row[1] === lat && row[2] === lon)
+    // Return a new public record. Never use the saved label, free-form
+    // address, or history detail to construct an external link.
+    done(rows?.length === 1 ? { point: describeVenue(rows[0]), kind: rows[0][3] } : undefined)
+  })
 }
 export function venuesInArea(area: Area, done: (rows: Venue[]) => void) {
   return ask({ type: 'area', area }, (r) => done(r.rows ?? []))

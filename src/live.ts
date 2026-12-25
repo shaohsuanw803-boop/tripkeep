@@ -1,6 +1,7 @@
 import { tr, english } from './language.ts'
 import * as v from 'valibot'
 import { validVicRide } from './serviceIdentity.ts'
+import { face } from './stopNames.ts'
 import { day, isFresh, modeName, time, routeLabel } from './utils.ts'
 import type { Journey, Change, Leg } from './types.ts'
 import { featuresPath, updatesPath, isProvider, type Provider } from './cloudContract.ts'
@@ -108,46 +109,57 @@ export function reportsFor(j: Journey, changes: Change[], now: number) {
               : tr(' won’t stop here', ' 不停靠所选站点')),
         },
       ]
-    const leave = c.start !== undefined && c.start >= now
-    const when = leave ? c.start : c.end
-    if (!when || when < now) return []
-    const shift = Math.trunc((when - (leave ? l.start : l.end)) / min)
-    const stamp = (day(when) === day(now) ? '' : day(when) + ' ') + time(when)
-    const correctionOnly = shift === 0 || shift === 1
-    if (!leave && correctionOnly) return []
-    if (!leave && c.start !== undefined && Math.abs(shift - Math.trunc((c.start - l.start) / min)) < 2)
-      return []
-    return [
-      {
+    const quiet = (shift: number) => shift === 0 || shift === 1
+    function timed(leave: boolean, when: number, shift: number): LiveReport {
+      const stamp = (day(when) === day(now) ? '' : day(when) + ' ') + time(when)
+      const correctionOnly = quiet(shift)
+      const what = leave ? ' 发车' : ' 到下车站'
+      return {
         score: leave ? 2 : 1,
         key: key + (leave ? 'departure' : 'arrival'),
         shift,
         correctionOnly,
         text: english
           ? label +
-            (leave ? ' departs at ' : ' arrives at ') +
+            (leave ? ' departs at ' : ' reaches ' + face(l, 'to').title + ' at ') +
             stamp +
             (shift === 0
               ? ' · On time'
               : ' · ' + Math.abs(shift) + ' min ' + (shift < 0 ? 'early' : 'late'))
           : correctionOnly
-            ? label +
-              (shift === 0 ? tr(' back to ', ' 改回 ') : tr(' now expected at ', ' 现预计 ')) +
-              stamp +
-              tr(' departure', ' 发车')
+            ? label + (shift === 0 ? ' 改回 ' : ' 现预计 ') + stamp + what
             : label +
-              tr(' expected at ', ' 预计 ') +
+              ' 预计 ' +
               stamp +
-              (leave ? tr(' departure', ' 发车') : tr(' at your stop', ' 到下车站')) +
-              tr(' · ', '，比原定') +
-              (shift < 0 ? tr('early by ', '提前 ') : tr('late by ', '晚 ')) +
+              what +
+              '，比原定' +
+              (shift < 0 ? '提前 ' : '晚 ') +
               Math.abs(shift) +
-              tr(' min', ' 分钟'),
-      },
-    ]
+              ' 分钟',
+      }
+    }
+
+    const corrections: LiveReport[] = []
+    const boarding = c.start !== undefined ? Math.trunc((c.start - l.start) / min) : undefined
+    if (c.start !== undefined && c.start >= now && boarding !== undefined) {
+      const departure = timed(true, c.start, boarding)
+      if (!departure.correctionOnly) return [departure]
+      corrections.push(departure)
+    }
+    if (c.end !== undefined && c.end >= now) {
+      const shift = Math.trunc((c.end - l.end) / min)
+      // Once aboard, do not repeat the same significant shift at alighting.
+      // A quiet boarding estimate never suppresses a changed arrival time.
+      const covered = boarding !== undefined && !quiet(boarding) && Math.abs(shift - boarding) < 2
+      const arrival = timed(false, c.end, shift)
+      if (!arrival.correctionOnly) return covered ? [] : [arrival, ...corrections]
+      corrections.push(arrival)
+    }
+    return corrections
   })
+  // A correction can end the spoken queue, so deliver new disruptions first.
   return events.sort(
-    (a, b) => b.score - a.score || Number(!!a.correctionOnly) - Number(!!b.correctionOnly),
+    (a, b) => Number(!!a.correctionOnly) - Number(!!b.correctionOnly) || b.score - a.score,
   )
 }
 export function reportFor(j: Journey, changes: Change[], now: number) {
@@ -166,6 +178,60 @@ export function spokenUpdate(report: LiveReport, prior?: number) {
   )
 }
 
+// Coalesce identical foreground and manual reads only while outstanding. The
+// server owns the time-limited feed cache. Reusing a response never extends it.
+type InFlight = { controller: AbortController; users: number; response: Promise<unknown> }
+const reads = new Map<string, InFlight>()
+async function requestFeed(body: string, signal: AbortSignal) {
+  const response = await fetch(updatesPath, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'omit',
+    referrerPolicy: 'strict-origin',
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+    body,
+  })
+  if (!response.ok) throw new Error(tr('Can’t verify this service', '无法核对班次'))
+  return response.json()
+}
+
+export async function readVictoria(
+  journey: Journey,
+  payload: ReturnType<typeof watchPayload>,
+  signal: AbortSignal,
+): Promise<Change[]> {
+  signal.throwIfAborted()
+  if (!localHost() || journey.source !== 'live' || !payload.rides.length) return []
+  const key = JSON.stringify(payload)
+  let entry = reads.get(key)
+  if (!entry) {
+    const controller = new AbortController()
+    entry = { controller, users: 0, response: requestFeed(key, controller.signal) }
+    reads.set(key, entry)
+  }
+  entry.users++
+  let abort!: () => void
+  const cancelled = new Promise<never>((_, reject) => {
+    abort = () => reject(signal.reason)
+    signal.addEventListener('abort', abort, { once: true })
+  })
+  try {
+    const raw = await Promise.race([entry.response, cancelled])
+    signal.throwIfAborted()
+    return freshObservations(journey, raw, Date.now())
+      .filter((c) => payload.rides.some((ride) => ride.index === c.index))
+      .map((c) => ({ ...c, origin: 'victoria' }))
+  } finally {
+    signal.removeEventListener('abort', abort)
+    if (--entry.users === 0) {
+      reads.delete(key)
+      entry.controller.abort()
+    }
+  }
+}
+
 // Match the tapped station's timetable with the same local Victoria cache
 // as the followed service. This path has no coordinates or destination label.
 export async function checkVehicles(j: Journey, legs: Leg[], signal: AbortSignal) {
@@ -173,18 +239,11 @@ export async function checkVehicles(j: Journey, legs: Leg[], signal: AbortSignal
   const payload = watchPayload(lookup, Date.now())
   const byTrip = new Map<string, Change>()
   if (!payload.rides.length || signal.aborted) return byTrip
-  const result = await fetch(updatesPath, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'omit',
-    referrerPolicy: 'strict-origin',
-    cache: 'no-store',
-    redirect: 'error',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(3700)]),
-    body: JSON.stringify(payload),
-  })
-  if (!result.ok) throw new Error(tr('Can’t verify this service', '无法核对班次'))
-  const current = freshObservations(lookup, await result.json(), Date.now())
+  const current = await readVictoria(
+    lookup,
+    payload,
+    AbortSignal.any([signal, AbortSignal.timeout(3700)]),
+  )
   for (const change of current) {
     const token = payload.rides.find((r) => r.index === change.index)?.tripId
     if (token) byTrip.set(token, change)

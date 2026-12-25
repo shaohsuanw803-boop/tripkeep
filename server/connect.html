@@ -151,6 +151,7 @@
         accent-color: #194a3b;
       }
       #savedStatus { margin-bottom: 0; }
+      #savedStatus.issue { color: #8f4500; }
       input::placeholder {
         color: #68796f;
         font-size: 14px;
@@ -290,7 +291,7 @@
           <input type="checkbox" autocomplete="off" id="remember" />
           在此 Windows 账户上记住维州密钥
         </label>
-        <p id="savedStatus" hidden></p>
+        <p id="savedStatus" aria-live="polite" hidden></p>
         <output role="status" aria-live="polite"></output>
       </section>
       <section id="ai">
@@ -484,6 +485,13 @@
         site()
         tick()
       })
+      const saveIssues = {
+        access: '仅本次运行有效。检查文件夹权限和剩余空间，然后重试保存。',
+        protection: '仅本次运行有效。请使用自己的 Windows 账户，重新验证并保存。',
+        conflict: '仅本次运行有效。另一个连接已保存在此账户中。请在原窗口核对。',
+        verify: '仅本次运行有效。未能确认已保存的密钥，请重新验证并保存。',
+        save: '仅本次运行有效。未能保存密钥，请勾选上方选项并重新验证。',
+      }
       function render(s) {
         const item = state.get(s)
         const input = s.querySelector('input')
@@ -503,13 +511,19 @@
           if (!item.legacy) site()
         }
         if (s.id === 'vic') {
-          el('remember').disabled = !!busy || active
-          el('saveChoice').hidden = !item.canSave || active || item.unreadable
+          // Older servers also serve this HTML. They cannot persist an active session.
+          const canOptIn = item.canSave && !item.saved && !item.unreadable && (!active || !!item.saveSession)
+          el('remember').disabled = !!busy || !canOptIn
+          el('saveChoice').hidden = !canOptIn
           const status = el('savedStatus')
           status.hidden = !!item.fixed || (!active && !item.unreadable)
-          status.textContent = !active ? '无法读取已保存的密钥。请使用原 Windows 账户或仅连接本次。'
-            : item.saved ? '已加密保存。断开连接将移除已保存的密钥。'
-            : item.failed ? '本次已连接，但未能保存密钥。下次启动需重新连接。' : '仅本次运行有效。停止本机服务后请重新连接。'
+          status.classList.toggle('issue', !!(item.issue || item.failed || item.unreadable))
+          if (item.unreadable) status.textContent = '无法读取已保存的密钥。请使用原 Windows 账户或仅连接本次。'
+          else if (item.saved) status.textContent = '已加密保存。断开连接将移除已保存的密钥。'
+          else if (canOptIn && active) {
+            status.textContent = Object.hasOwn(saveIssues, item.issue) ? saveIssues[item.issue]
+              : '仅本次运行有效。勾选上方选项，再点「重新验证」即可保存。'
+          } else status.textContent = item.failed ? '本次已连接，但未能保存密钥。下次启动需重新连接。' : '仅本次运行有效。停止本机服务后请重新连接。'
         }
         badge.textContent = active ? (item.fixed ? '本机已配置' : '已连接') : '未连接'
         badge.setAttribute('aria-current', String(active))
@@ -540,7 +554,15 @@
           if (!res.ok) throw new Error()
           const data = await res.json()
           el('remember').checked = false
-          state.set(el('vic'), { id: data.victoria ? 'victoria' : null, fixed: !!data.fixedVictoria, canSave: !!data.canRememberVictoria, saved: !!data.rememberedVictoria, unreadable: !!data.unreadableVictoria })
+          state.set(el('vic'), {
+            id: data.victoria ? 'victoria' : null,
+            fixed: !!data.fixedVictoria,
+            canSave: !!data.canRememberVictoria,
+            saved: !!data.rememberedVictoria,
+            unreadable: !!data.unreadableVictoria,
+            saveSession: data.victoriaSaveSession,
+            issue: data.victoriaSaveIssue,
+          })
           state.set(el('ai'), { id: data.ai, fixed: !!data.fixedAI, legacy: data.setupVersion !== 2 })
           choose.querySelector('[value="qianwen-cn"]').disabled = data.qianwenPlatform !== true
           controls.forEach(render)
@@ -568,8 +590,12 @@
         if (!remove && (info.legacy || (cooling.get(service) || 0) > Date.now())) return
         const input = s.querySelector('input')
         const request = { service, action }
+        // Capture the user's choice before disabling controls for verification.
+        if (!remove && s.id === 'vic' && !el('remember').disabled && el('remember').checked) {
+          request.remember = true
+          if (action === 'check') request.saveSession = info.saveSession
+        }
         if (action === 'connect') {
-          if (s.id === 'vic' && info.canSave && !info.unreadable && el('remember').checked) request.remember = true
           request.key = input.value.trim()
           input.value = ''
           if (service === 'qianwen-cn' || service === 'qwen-cn' || service === 'qwen') {
@@ -594,7 +620,7 @@
             credentials: 'omit',
             redirect: 'error',
             headers: { 'Content-Type': 'application/json', 'X-Tripkeep-Setup': '1' },
-            signal: AbortSignal.timeout(15500),
+            signal: AbortSignal.timeout(s.id === 'vic' && (request.remember || info.saved) ? 28000 : 15500),
             body: JSON.stringify(request),
           })
           const reply = await response.json()
@@ -612,10 +638,12 @@
               // The planner also checks when its tab regains focus.
             }
           }
-          if (s.id === 'vic' && action !== 'check') {
+          if (s.id === 'vic') {
             info.saved = !!reply.remembered
-            info.failed = !!request.remember && !info.saved
-            el('remember').checked = false
+            info.saveSession = reply.victoriaSaveSession
+            info.issue = reply.victoriaSaveIssue
+            info.failed = !remove && !info.saved && (info.failed || !!request.remember)
+            if (remove || info.saved || !info.saveSession) el('remember').checked = false
           }
           if (remove) {
             text(s, '已从本机服务移除此密钥。')

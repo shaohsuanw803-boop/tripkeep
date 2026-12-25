@@ -118,7 +118,7 @@ export default function Itinerary({
   const estimate = destinationEstimate({ journey: j, changes }, now, pace)
   const revised =
     estimate !== undefined &&
-    estimate !== last.end &&
+    Math.abs(estimate - last.end) >= 60_000 &&
     (enRoute || !['unknown', 'cancelled', 'skipped', 'miss'].includes(risk.level))
   const waitIndex = active ? boardHint(j, changes, now) : undefined
   const entry = changes.find((c) => c.index === waitIndex)
@@ -296,7 +296,7 @@ export default function Itinerary({
           {time(last.end)} {tr('', '到达')}
           <span>
             {english ? '' : estimate > last.end ? '晚 ' : '早 '}
-            {Math.ceil(Math.abs(estimate - last.end) / 60_000)}{' '}
+            {Math.floor(Math.abs(estimate - last.end) / 60_000)}{' '}
             {tr(estimate > last.end ? 'min late' : 'min early', '分钟')}
           </span>
         </div>
@@ -329,14 +329,34 @@ export default function Itinerary({
             changes.find((c) => c.index === i),
             now,
           )
+          // Two adjacent stops can be less than a minute apart. Preserve the
+          // supplied seconds only when the minute labels would look identical.
+          const precise =
+            info?.start !== undefined &&
+            info.end !== undefined &&
+            info.start < info.end &&
+            time(info.start) === time(info.end)
           const station = (p: Point, action: string, scheduled: number, forecast?: number) => {
-            const shifted = forecast !== undefined && forecast !== scheduled
-            const display = shifted ? forecast : scheduled
-            const when = (overnight(j, display) ? tr('Next day ', '次日 ') : '') + time(display)
+            const official = info?.origin === 'victoria' && !(overdue && i === waitIndex)
+            const sourceLabel = official
+              ? forecast !== undefined
+                ? tr('Live', '实时')
+                : tr('Sched.', '原定')
+              : undefined
+            const shifted =
+              forecast !== undefined &&
+              (time(forecast) !== time(scheduled) || overnight(j, forecast) !== overnight(j, scheduled))
+            const display = forecast ?? scheduled
+            const seconds =
+              precise && forecast !== undefined
+                ? ':' + String(new Date(display).getUTCSeconds()).padStart(2, '0')
+                : ''
+            const when =
+              (overnight(j, display) ? tr('Next day ', '次日 ') : '') + time(display) + seconds
             return (
               <button
                 type="button"
-                className="stopCue"
+                className={precise ? 'stopCue preciseStop' : 'stopCue'}
                 title={p.name + tr(' · Show on map', ' · 在地图上查看')}
                 onClick={() => onFocus(p)}
                 aria-label={
@@ -348,10 +368,16 @@ export default function Itinerary({
                     ? tr(' · scheduled ', '，原定 ') + time(scheduled) + tr(' · expected ', '，预计 ')
                     : tr(', ', '，')) +
                   when +
+                  (sourceLabel ? ' · ' + sourceLabel : '') +
                   tr(' · Show on map', '，在地图上查看')
                 }
               >
                 <span className="stopClock">
+                  {sourceLabel && (
+                    <small className={forecast === undefined ? 'clockTimetable' : 'clockLive'}>
+                      {sourceLabel}
+                    </small>
+                  )}
                   {shifted && <s>{time(scheduled)}</s>}
                   {disrupted ? (
                     <del>{when}</del>
@@ -523,7 +549,9 @@ export default function Itinerary({
                 <div className="walking" key={i}>
                   <span className="stepTime">
                     {time(previous?.end ?? l.start)}
-                    {alight !== undefined && alight !== previous?.end && <small>{time(alight)}</small>}
+                    {alight !== undefined && time(alight) !== time(previous?.end ?? l.start) && (
+                      <small>{time(alight)}</small>
+                    )}
                   </span>
                   <div className="track walkTrack">
                     <Footprints size={16} />
@@ -550,7 +578,7 @@ export default function Itinerary({
             return (
               <div key={i} className="ride" style={{ '--ride': color[l.mode] } as React.CSSProperties}>
                 <span className="stepTime">
-                  {shift && !cancelled ? (
+                  {departure !== undefined && time(departure) !== time(l.start) && !cancelled ? (
                     <>
                       <s aria-label={tr('Scheduled ', '原定 ') + time(l.start)}>{time(l.start)}</s>
                       <strong>{time(departure!)}</strong>
@@ -582,7 +610,7 @@ export default function Itinerary({
                       Math.abs(shift) >= 1 && (
                         <span className="departureShift">
                           {shift > 0 ? tr('Delayed by', '晚点') : tr('Early by', '提前')}{' '}
-                          {Math.round(Math.abs(shift))} {tr('min', '分钟发车')}
+                          {Math.trunc(Math.abs(shift))} {tr('min', '分钟发车')}
                         </span>
                       )
                     )}
@@ -620,7 +648,7 @@ export default function Itinerary({
                       </small>
                     </div>
                   )}
-                  {arrival !== undefined && arrival !== l.end && (
+                  {arrival !== undefined && time(arrival) !== time(l.end) && (
                     <div className="late">
                       {tr('Expected', '预计')} {overnight(j, arrival) ? tr('next day ', '次日 ') : ''}
                       {time(arrival)} {tr(' · scheduled', '到达 · 原定')} {time(l.end)}
