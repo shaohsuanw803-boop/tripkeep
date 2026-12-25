@@ -239,7 +239,8 @@ export function useSuggestions(
     document.getElementById('hint-' + next)?.scrollIntoView({ block: 'nearest' })
     return true
   }
-  return { items, active, keyboard }
+  const pending = enabled && query.length >= 2 && query.length <= 96 && result?.term !== query
+  return { items, active, keyboard, pending }
 }
 
 export function Distance({ origin, point }: { origin: SearchOrigin; point: Point }) {

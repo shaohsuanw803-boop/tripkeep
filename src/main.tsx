@@ -1,4 +1,5 @@
 import type { CatPick, MapPick } from './catDestination.ts'
+import type { ChooseIdea } from './CatIdeas.tsx'
 import { PlaceViewer } from './PlaceViewer.tsx'
 import { tr } from './language.ts'
 import { choicesWithEvidence } from './candidates.ts'
@@ -789,6 +790,38 @@ function App({
     close()
   }
 
+  const chooseIdea: ChooseIdea = (point, index, mode) => {
+    if (home && !road && !replay && !searchMap?.result) {
+      return pickFromGuide({ candidate: { point, label: point.name, reason: 'guide' }, index, mode })
+    }
+    // From a trip, open a fresh editable draft. Never reuse a historical
+    // location as today's starting point.
+    const points = index === 1 ? [undefined, point] : [point, undefined]
+    const draft: Draft = {
+      points,
+      fields: points.map((p) => p?.name ?? ''),
+      focused: 1 - index,
+      mode,
+      pref: lib.preference,
+      saved: lib.preference,
+    }
+    if (road) closeRoad()
+    setConfirmedIndex(undefined)
+    setMapExpanded(false)
+    if (!home) {
+      editDraft.current = draft
+      setPage('search')
+      return
+    }
+    newDraft.current = draft
+    newGuide((v) => v + 1)
+    startEditing(0)
+    setReplay(undefined)
+    setSearchMap(undefined)
+    setEditing(true)
+    close()
+  }
+
   function pickOnMap(point: Point, index?: number) {
     if (!contact && !demo) return startSearch()
     setEditing(true)
@@ -1340,6 +1373,8 @@ function App({
           <Sheet key={page} page={page} close={close}>
             {page === 'guide' && (
               <Guide
+                origin={searchOrigin}
+                chooseIdea={chooseIdea}
                 agent={agent}
                 onRoute={prepareRoute}
                 onPick={home && !road && !replay && !searchMap?.result ? pickFromGuide : undefined}
@@ -1348,6 +1383,8 @@ function App({
             {page === 'question' && selected && (
               <>
                 <AskTrip
+                  origin={searchOrigin}
+                  chooseIdea={chooseIdea}
                   agent={agent}
                   key={selected.id + question}
                   journey={selected}

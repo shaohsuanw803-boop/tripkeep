@@ -28,9 +28,18 @@ const prompts = [
   ['I want to go to Southbank', 'Southbank'],
   ['Take me to Marvel Stadium', 'Marvel Stadium'],
 ]
-const cases = ['Zira', 'David'].flatMap((voice) =>
-  prompts.map(([phrase, expected]) => ({ voice, phrase, expected })),
-)
+const recommendations = [
+  ['Recommend the best beach in Melbourne', 'St Kilda Beach'],
+  ['What is the most popular beach in Melbourne', 'St Kilda Beach'],
+  ['I want to go to a quiet beach', 'Sandridge Beach'],
+  ['Which beach is best for photos', 'Dendy Street Beach'],
+  ['Where is the best beach for a picnic', 'Elwood Beach'],
+  ['Take me to the most popular beach', 'St Kilda Beach'],
+]
+const cases = ['Zira', 'David'].flatMap((voice) => [
+  ...prompts.map(([phrase, expected]) => ({ voice, phrase, expected, discovery: false })),
+  ...recommendations.map(([phrase, expected]) => ({ voice, phrase, expected, discovery: true })),
+])
 
 async function samples() {
   // Fixed local TTS samples only. Nothing is played through speakers or recorded.
@@ -132,7 +141,8 @@ async function speak(page, wav) {
       const status = document.querySelector('.voiceStatus')
       if (status?.textContent.includes('Listening')) m.ready ??= performance.now()
       if (status?.querySelector('.voiceDraft')?.textContent) m.draft ??= performance.now()
-      if (document.querySelector('.placeCandidate, .instantPlace')) m.choice ??= performance.now()
+      if (document.querySelector('.placeCandidate, .instantPlace, .ideaTitle'))
+        m.choice ??= performance.now()
       else if (m.choice !== undefined) m.lostChoices = true
     }).observe(document.body, { childList: true, characterData: true, subtree: true })
   }, wav)
@@ -165,14 +175,14 @@ async function speak(page, wav) {
   )
   // Report a failed match alongside the transcript and continue testing other voices.
   await page
-    .locator('.placeCandidate, .instantPlace')
+    .locator('.placeCandidate, .instantPlace, .ideaTitle')
     .first()
     .waitFor({ timeout: 3000 })
     .catch(() => {})
   return page.evaluate(() => {
     const m = window.testMic
     const ms = (a, b) => (a && b ? Math.round(a - b) : null)
-    const island = document.querySelector('.miniIsland .placeCandidate b')
+    const island = document.querySelector('.miniIsland .placeCandidate b, .miniIsland .ideaTitle')
     const field = island ? 'Ask about a route' : 'Destination'
     const first =
       island ?? document.querySelector('.placeCandidate b, .instantPlace .instantText strong')
@@ -264,7 +274,7 @@ try {
   })
 
   for (const [i, sample] of cases.entries()) {
-    const offline = i >= prompts.length
+    const offline = sample.voice === 'David'
     if (offline && server) {
       await ctx.setOffline(true)
       await server.close()
@@ -282,8 +292,9 @@ try {
       if (!i) assert.deepEqual(downloads, [], 'Speech assets loaded before tapping the mic')
       const r = await speak(page, audio[i])
       const ok =
-        r.suggestion === sample.expected ||
-        (r.surface === 'planner' && r.suggestion === sample.expected.replace(/ Station$/, ''))
+        r.suggestion === sample.expected &&
+        r.surface === 'island' &&
+        (await page.locator('.miniIsland .ideaTitle').count()) === Number(sample.discovery)
       results[i] = { ...r, ok }
       console.log(JSON.stringify({ voice: sample.voice, phrase: sample.phrase, offline, ...r, ok }))
       assert.ok(r.transcript, 'No final transcript')
@@ -301,7 +312,7 @@ try {
       assert.ok(ok, 'Incorrect first destination')
       assert.equal(new Set(downloads).size, downloads.length, 'Repeated model or voice runtime download')
       if (r.surface === 'island') {
-        assert.equal(r.editor, r.transcript, 'Keep the original words editable')
+        if (!sample.discovery) assert.equal(r.editor, r.transcript, 'Keep the original words editable')
         const destination = page.getByRole('textbox', { name: 'Destination', exact: true })
         assert.equal(await destination.count(), 0, 'Planner opened before confirmation')
         const street = page.getByRole('button', {
@@ -309,7 +320,8 @@ try {
           exact: true,
         })
         assert.equal(await street.count(), sample.phrase.endsWith(' Street') ? 1 : 0)
-        await page.locator('.miniIsland .placeCandidate').first().click()
+        if (sample.discovery) await page.getByRole('button', { name: 'Directions', exact: true }).click()
+        else await page.locator('.miniIsland .placeCandidate').first().click()
         await page.locator('input[aria-label="Start"]:focus').waitFor({ timeout: 3000 })
         assert.equal(await destination.inputValue(), sample.expected)
         assert.equal(await page.getByRole('textbox', { name: 'Start', exact: true }).inputValue(), '')
@@ -325,7 +337,7 @@ try {
     }
   }
   console.log(
-    'English destination matches',
+    'English place and recommendation matches',
     results.filter((r) => r.ok).length,
     '/',
     cases.length,

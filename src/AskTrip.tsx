@@ -6,10 +6,14 @@ import type { Change, Journey, Point } from './types.ts'
 import { day, modeName, routeLabel, time, transport } from './utils.ts'
 import { VoiceControl } from './VoiceControl'
 import './ask-trip.css'
+import type { SearchOrigin } from './searchOrigin.ts'
+import { useDiscovery, type ChooseIdea } from './CatIdeas.tsx'
 import { shortCommand } from './hybrid.ts'
 import { useTripAgent, type AgentHost } from './AgentCard.tsx'
 
 type Props = {
+  origin: SearchOrigin
+  chooseIdea: ChooseIdea
   agent: AgentHost
   journey: Journey
   changes: Change[]
@@ -72,6 +76,8 @@ function prompts(rides: Journey['legs'], question: string, answer?: TripAnswer) 
 }
 
 export function AskTrip({
+  origin,
+  chooseIdea,
   agent,
   journey,
   changes,
@@ -85,6 +91,7 @@ export function AskTrip({
   confirmedIndex,
 }: Props) {
   const action = useTripAgent(agent, initialQuestion, confirmedIndex)
+  const ideas = useDiscovery(agent.env.favorites, origin, chooseIdea)
   const [draft, setDraft] = useState(initialQuestion.trim())
   const [asked, setAsked] = useState<{ text: string; legIndex?: number }>({ text: draft })
   // Derive the answer again when the clock, updates or walking pace change.
@@ -95,7 +102,7 @@ export function AskTrip({
         legIndex: asked.legIndex,
       })
     : undefined
-  const visible = !action.panel && draft.trim() === asked.text ? answer : undefined
+  const visible = !ideas.panel && !action.panel && draft.trim() === asked.text ? answer : undefined
   const rides = transport(journey)
   const first = rides[0]
   const promptsForTrip = prompts(rides, asked.text, visible)
@@ -104,7 +111,13 @@ export function AskTrip({
   function ask(value: string) {
     const text = shortCommand(value.trim(), agent.env.favorites)
     if (!text) return
-    setDraft(text)
+    ideas.clear()
+    const response = ideas.ask(value.trim())
+    setDraft(response ?? text)
+    if (response !== undefined) {
+      action.reset()
+      return
+    }
     if (action.start(text, true)) return
     setAsked({ text, legIndex: answer?.legIndex ?? asked.legIndex })
   }
@@ -123,11 +136,12 @@ export function AskTrip({
           value={draft}
           maxLength={240}
           onChange={(event) => {
+            ideas.clear()
             action.reset()
             setDraft(event.target.value)
           }}
           onFocus={(event) => {
-            if (visible || action.panel) event.currentTarget.select()
+            if (visible || action.panel || ideas.panel) event.currentTarget.select()
           }}
           placeholder={
             rides.length > 1
@@ -137,12 +151,13 @@ export function AskTrip({
           enterKeyHint="send"
           autoComplete="off"
         />
-        {!draft.trim() || visible || action.panel ? (
+        {!draft.trim() || visible || action.panel || ideas.panel ? (
           <VoiceControl
             mixed={agent.mixedSpeech}
             extended
             onText={ask}
             onStart={() => {
+              ideas.clear()
               action.reset()
               setDraft('')
             }}
@@ -169,8 +184,8 @@ export function AskTrip({
         )}
       </form>
 
-      {action.panel}
-      {!action.panel && !draft.trim() && (
+      {ideas.panel ?? action.panel}
+      {!ideas.panel && !action.panel && !draft.trim() && (
         <button
           type="button"
           className="smallWait"

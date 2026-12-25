@@ -1,10 +1,12 @@
 <p align="center"><img src="public/green-cat.svg" width="60" alt="Tripkeep’s apple cat"></p>
 
-# Tripkeep 3.2 · Reopen the route you actually saw
+# Tripkeep 3.3 · Reopen the route you actually saw
 
 **A Melbourne journey planner that remembers your route before you start navigation.** Preview several trips, close the tab, then pick up where you left off. If you chose a specific train or tram, Tripkeep keeps its stops, times and transfer together. The cat can answer questions about that trip or help check another service at your stop.
 
-[Quick start](#quick-start) · [English voice and typing](docs/V32.md) · [Place pages and Tram 58](docs/V31.md) · [Map search](docs/V30.md) · [Voice measurements](#mixed-language-voice-check) · [How it works](#how-it-works) · [Tests](#verify-it-yourself) · [Data and licences](THIRD_PARTY.md)
+[Quick start](#quick-start) · [Place suggestions](docs/V33.md) · [English voice and typing](docs/V32.md) · [Place pages and Tram 58](docs/V31.md) · [Map search](docs/V30.md) · [Voice measurements](#mixed-language-voice-check) · [How it works](#how-it-works) · [Tests](#verify-it-yourself) · [Data and licences](THIRD_PARTY.md)
+
+Ask **“What’s the best beach?”** and follow up with **“A quieter one”**. The cat [shows one place and why it fits](docs/V33.md). Your trip stays unchanged until you choose a place.
 
 Type **i wanna go to flinderstreeeet** into the cat. [Choose the station or look for a street address](docs/v32/typo.png). For English voice input, tap the green waveform, allow the microphone and wait for **Listening**. No API key is needed.
 

@@ -586,3 +586,99 @@
 .app .miniIsland .quickPlace button:is(:focus-visible, :hover) {
   background: #ffffffa8;
 }
+
+/* One recommendation, sized to keep the surrounding map usable. */
+.app .miniIsland .ideaCard {
+  padding: 13px 15px 14px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.ideaCard .ideaDetail,
+.ideaActions,
+.ideaCard .ideaActions button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.app .miniIsland .ideaDetail {
+  color: var(--petrol);
+  padding: 1px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 16px;
+}
+.ideaIcon {
+  color: var(--sea);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 41px;
+  height: 41px;
+  background: #ffffffe0;
+  border: 1px solid #d3ece6;
+  border-radius: 50%;
+}
+.ideaName {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+.ideaName small {
+  display: block;
+  font-weight: 680;
+  font-size: 12px;
+  color: var(--sea);
+}
+.ideaTitle {
+  display: block;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+.app .miniIsland .ideaCard p {
+  margin: 8px 2px 12px;
+  color: #284d48;
+  font-size: 15px;
+  font-weight: 540;
+  line-height: 1.35;
+}
+.ideaActions {
+  margin-top: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.app .miniIsland .ideaActions button {
+  justify-content: center;
+  padding: 7px 9px;
+  flex: 1 0 auto;
+  min-height: 42px;
+  gap: 6px;
+  font-weight: 740;
+  font-size: 14px;
+  color: var(--sea);
+  border: none;
+  border-radius: 24px;
+  background: #ffffffb8;
+}
+.app .miniIsland .ideaActions .ideaGo {
+  color: #fff;
+  background: var(--sea);
+}
+.app .miniIsland .ideaDetail:is(:focus-visible, :hover) .ideaTitle {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.app .miniIsland .ideaActions button:is(:focus-visible, :hover) {
+  filter: brightness(0.94);
+}
+@media (max-width: 360px) {
+  .app .miniIsland .ideaCard {
+    padding: 11px 12px;
+  }
+  .app .miniIsland .ideaActions button {
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+}

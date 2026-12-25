@@ -1,5 +1,6 @@
 import { checkTram58, checkConfirmed58 } from './tram58.browser.mjs'
 import { checkMapSearch } from './mapSearch.browser.mjs'
+import { checkDiscovery } from './discovery.browser.mjs'
 import { checkEnglishDestinations } from './englishDestination.browser.mjs'
 import { checkPlaceCache } from './placeCache.browser.mjs'
 import { checkPlacePages } from './placePage.browser.mjs'
@@ -53,6 +54,7 @@ try {
   })
   await checkEnglish(browser, origin)
   await checkEnglishDestinations(browser, origin)
+  await checkDiscovery(browser, origin)
   await checkLivePlanner(browser, origin)
   await checkMapSearch(browser, origin)
   await checkPlacePages(browser, origin)

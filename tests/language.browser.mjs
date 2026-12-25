@@ -77,6 +77,13 @@ export async function checkEnglish(browser, origin) {
     await button('Ask Tripkeep').click()
     pendingReply = true
     const question = field('Ask about a route')
+    // Discovery stays local even when the optional cloud fallback is enabled.
+    await question.fill('the most popular bitch in')
+    await question.press('Enter')
+    await p.locator('.ideaTitle').filter({ hasText: 'St Kilda Beach' }).waitFor()
+    assert.deepEqual(masked, [])
+    assert.deepEqual(calls, [])
+    assert.equal(await field('Destination').count(), 0)
     await question.fill('从 Southern Cross 坐 tram 去墨大')
     await question.press('Enter')
     await button('Check places').waitFor()

@@ -3,6 +3,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowUp, X, ChevronRight, MapPin, TrainFront, Star } from 'lucide-react'
 import { VoiceControl } from './VoiceControl.tsx'
 import { preparePlaceSearch } from './localPlaces.ts'
+import { useSuggestions } from './PlaceHints.tsx'
+import type { SearchOrigin } from './searchOrigin.ts'
+import { useDiscovery, type ChooseIdea } from './CatIdeas.tsx'
 import { shortCommand, speechPlaces } from './hybrid.ts'
 import { useTripAgent, type AgentHost } from './AgentCard.tsx'
 import { catDestination, type CatPick } from './catDestination.ts'
@@ -49,18 +52,100 @@ function PlaceOffer({ offer, onPick }: { offer: Offer; onPick: (pick: CatPick) =
     </div>
   )
 }
+type Lookup = Extract<CatPick, { term: string }> & { origin: SearchOrigin }
+function LocalLookup({ lookup, onPick }: { lookup: Lookup; onPick: (pick: CatPick) => void }) {
+  const { term, mode, origin } = lookup
+  // Apply the same exact-name and venue priorities as the map search. Raw
+  // worker replies list transit stops before shops and landmarks.
+  const { items: matches, pending } = useSuggestions(true, term, undefined, [], [], origin)
+  if (pending)
+    return (
+      <div className="guideNotice" role="status">
+        {tr('Looking on the map…', '正在地图中查找…')}
+      </div>
+    )
+  if (!matches.length) {
+    // An unresolved sentence is never an address. Even a plausible street
+    // number needs a deliberate tap before it can enter the address form.
+    if (
+      /^(?:unit\s+)?\d+[a-z]?(?:[\/-]\d+)?\s+.{1,65}\b(?:street|st|lane|ln|rd|road|avenue|ave|way|boulevard|drive|dr|court|ct|parade|pl|place|crescent|esplanade|highway)\b/iu.test(
+        term,
+      )
+    ) {
+      return (
+        <div className="islandAnswer quickPlace" aria-live="polite">
+          <button type="button" className="catPick" onClick={() => onPick({ term, mode })}>
+            <span className="catPickIcon">
+              <MapPin size={20} aria-hidden />
+            </span>
+            <span>
+              <small>{tr('Check address', '核对地址')}</small>
+              <b>{term}</b>
+            </span>
+            <ChevronRight size={18} aria-hidden />
+          </button>
+        </div>
+      )
+    }
+    return (
+      <div role="status" className="guideNotice">
+        {tr(
+          'Which place? Try a name, suburb or “best beach”.',
+          '想去哪里？可以说地名、城区，或问「推荐一个海滩」。',
+        )}
+      </div>
+    )
+  }
+  const first = matches[0]
+  const options =
+    first.kind === 'area' || first.kind === 'train'
+      ? [first]
+      : matches.filter((m) => m.kind === first.kind).slice(0, 3)
+  return (
+    <div className="islandAnswer quickPlace" aria-live="polite">
+      {options.map(({ point, corrected, kind, detail }, i) => {
+        const Icon = kind === 'train' ? TrainFront : MapPin
+        return (
+          <button
+            type="button"
+            key={i}
+            className="placeCandidate catPick"
+            onClick={() => onPick({ candidate: { point, label: point.name, reason: 'local' }, mode })}
+          >
+            <span className="catPickIcon">
+              <Icon size={20} aria-hidden />
+            </span>
+            <span>
+              {i === 0 && (
+                <small>{corrected ? tr('Did you mean', '你是说') : tr('Go to', '前往')}</small>
+              )}
+              <b>{point.name}</b>
+              {detail && <small>{detail}</small>}
+            </span>
+            <ChevronRight size={18} aria-hidden />
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 export function Guide({
+  origin,
+  chooseIdea,
   agent,
   onRoute,
   onPick,
 }: {
+  origin: SearchOrigin
+  chooseIdea: ChooseIdea
   agent: AgentHost
   onRoute: (text: string) => void
   onPick?: (pick: CatPick) => void
 }) {
-  const { favorites, current, latest } = agent.env
-  const previous = !!(current || latest)
+  const { favorites } = agent.env
   const action = useTripAgent(agent)
+  const ideas = useDiscovery(favorites, origin, chooseIdea)
+  const [lookup, setLookup] = useState<Lookup>()
   const [value, setValue] = useState('')
   const [spoken, setSpoken] = useState(false)
   const [offer, setOffer] = useState<Offer>()
@@ -79,40 +164,42 @@ export function Guide({
   }, [favorites, offer])
   const reset = () => {
     action.reset()
+    ideas.clear()
+    setLookup(undefined)
     setOffer(undefined)
     setRetry(false)
   }
-  function useInput(raw: string, voice = false) {
+  function submitInput(raw: string, voice = false) {
     const text = shortCommand(raw.trim(), favorites)
     if (!text) return
-    setValue(raw.trim())
+    reset()
+    const response = ideas.ask(raw.trim())
+    setValue(response ?? raw.trim())
     setSpoken(voice)
+    if (response !== undefined) return
     if (onPick && english && agent.canQuery) {
       const target = catDestination(text, favorites)
       if (target) {
-        reset()
         if ('candidate' in target) setOffer(target)
-        else onPick(target)
+        else setLookup({ ...target, origin })
         return
       }
     }
     if (!action.start(text)) {
-      if (english && !/\p{Script=Han}/u.test(text)) {
-        const entry = plannerInput(text, favorites, 1, false)
-        // Keep an unanswered conversation out of the address form. A bare
-        // place still belongs to the existing start and mode.
-        if (entry.kind === 'help') {
-          setRetry(true)
-          return
-        }
-        if (onPick && agent.canQuery && entry.kind === 'address' && !entry.direct && !entry.preference) {
-          onPick({ term: entry.term, mode: entry.mode })
-          return
-        }
+      const entry = plannerInput(text, favorites, 1, false)
+      if (entry.kind === 'help' && english && !/\p{Script=Han}/u.test(text)) {
+        setRetry(true)
+        return
+      }
+      if (entry.kind === 'address' && !entry.preference && !entry.direct) {
+        if (onPick && agent.canQuery) setLookup({ term: entry.term, mode: entry.mode, origin })
+        else setRetry(true)
+        return
       }
       onRoute(text)
     }
   }
+  const answered = !!(ideas.panel || action.panel || offer || lookup || retry)
   return (
     <div className="guidePanel">
       <form
@@ -120,7 +207,7 @@ export function Guide({
         onSubmit={(e) => {
           e.preventDefault()
           if (offer && onPick) onPick(offer)
-          else useInput(value)
+          else submitInput(value)
         }}
       >
         <input
@@ -128,14 +215,10 @@ export function Guide({
           enterKeyHint="send"
           autoComplete="off"
           maxLength={240}
-          placeholder={
-            previous
-              ? tr('Where to? Or ask about a trip', '去哪儿？也可以问上次行程')
-              : tr('Type or say a destination', '想去哪儿？打字或说话')
-          }
+          placeholder={tr('Ask about places or trips', '问地点、推荐或行程')}
           value={value}
           onFocus={(event) => {
-            if (action.panel || offer || retry) event.currentTarget.select()
+            if (answered) event.currentTarget.select()
           }}
           onChange={(e) => {
             if (onPick && agent.canQuery && !value && e.target.value) preparePlaceSearch()
@@ -144,7 +227,7 @@ export function Guide({
             setSpoken(false)
           }}
         />
-        {value.trim() && !spoken && !action.panel && !offer && !retry ? (
+        {value.trim() && !spoken && !answered ? (
           <button type="submit" className="islandSend" aria-label={tr('Send', '发送')}>
             <ArrowUp size={20} />
           </button>
@@ -159,19 +242,22 @@ export function Guide({
               setSpoken(true)
               setValue('')
             }}
-            onText={(text) => useInput(text, true)}
+            onText={(text) => submitInput(text, true)}
           />
         )}
       </form>
-      {offer && onPick ? (
-        <PlaceOffer offer={offer} onPick={onPick} />
-      ) : retry ? (
-        <div role="status" className="guideNotice">
-          {tr('Which place? Try just the name or suburb.', '想去哪儿？试试只说地名或城区。')}
-        </div>
-      ) : (
-        action.panel
-      )}
+      {ideas.panel ??
+        (lookup && onPick ? (
+          <LocalLookup key={lookup.term} lookup={lookup} onPick={onPick} />
+        ) : offer && onPick ? (
+          <PlaceOffer offer={offer} onPick={onPick} />
+        ) : retry ? (
+          <div role="status" className="guideNotice">
+            {tr('Which place? Try just the name or suburb.', '想去哪儿？试试只说地名或城区。')}
+          </div>
+        ) : (
+          action.panel
+        ))}
     </div>
   )
 }
@@ -194,10 +280,15 @@ export function MiniIsland({
   closeRef.current = close
   useEffect(() => {
     const outside = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest('dialog.branchSheet')) return
       if (event.target instanceof Node && !root.current?.contains(event.target)) closeRef.current()
     }
     function key(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !e.defaultPrevented) {
+      if (
+        e.key === 'Escape' &&
+        !e.defaultPrevented &&
+        !document.querySelector('dialog.branchSheet[open]')
+      ) {
         e.preventDefault()
         closeRef.current()
         const target = back.current

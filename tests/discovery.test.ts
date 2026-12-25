@@ -1,0 +1,122 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { discoveryIntent, guidePicks, type IdeaQuery } from '../src/discovery.ts'
+import { guideFor } from '../src/guideLookup.ts'
+
+function query(text: string, previous?: IdeaQuery) {
+  const intent = discoveryIntent(text, [], previous)
+  assert.equal(intent?.type, 'ideas', text)
+  return intent.query
+}
+function first(text: string, previous?: IdeaQuery) {
+  const place = guidePicks(query(text, previous))[0]
+  assert.ok(place, text)
+  assert.equal(guideFor(place)?.name, place.point.name)
+  return place.point.name
+}
+
+test('recommendations stay separate from an itinerary, including a clipped English transcript', () => {
+  for (const text of [
+    'the most popular bitch in',
+    'the most popular beach',
+    'Which beach should I visit?',
+    'What beach would you go to in Melbourne?',
+    'In Melbourne what is the most popular beach?',
+    'I am in Melbourne can you recommend a beach',
+    'what is the best beach in Melbourne right now',
+    'can you tell me which bitch is the most popular one in Melbourne',
+    'where is the best bech in Melbourne',
+    'best baech',
+    'take me to beach',
+    'What’s the best beach in Melbourne?',
+    'take me to a nice beach',
+    'Can you recommend a beach?',
+    'any good beaches near Melbourne?',
+    '推荐一下墨尔本最好的beach',
+    '墨尔本哪个海滩最受欢迎？',
+    'I wanna go to the beach',
+    'can u suggest a good beech in melbourne',
+    'best beaches',
+    'which is the busiest beach in Melbourne?',
+    'I wanna walk to a beach',
+    'What beach would you recommend?',
+  ])
+    assert.equal(first(text), 'St Kilda Beach', text)
+  const clipped = discoveryIntent('the most popular bitch in', [])
+  assert.equal(clipped?.type, 'ideas')
+  assert.equal(clipped.display, 'the most popular beach in')
+})
+test('specific preferences change the suggestion, and short replies only work in context', () => {
+  const prev = query('popular beach')
+  for (const [phrase, expected] of [
+    ['a quieter one?', 'Sandridge Beach'],
+    ['for photos?', 'Dendy Street Beach'],
+    ['something for kids', 'Elwood Beach'],
+    ['有安静点的吗', 'Sandridge Beach'],
+    ['a beach for a picnic', 'Elwood Beach'],
+    ['the best beach to watch the sunset', 'St Kilda Beach'],
+    ['somewhere to play volleyball', 'Middle Park Beach'],
+  ])
+    assert.equal(first(phrase, prev), expected, phrase)
+  assert.equal(discoveryIntent('another one', [], prev)?.type, 'next')
+  assert.equal(discoveryIntent('suggest another beach', [], prev)?.type, 'next')
+  assert.equal(query('What about in Brighton?', prev).area, 'brighton')
+  assert.equal(first('How do I get to the most popular beach?'), 'St Kilda Beach')
+  assert.equal(discoveryIntent('is the beach busy right now?', [])?.type, 'unsupported')
+  assert.equal(discoveryIntent('take me there', [], prev)?.type, 'choose')
+  assert.equal(discoveryIntent('take me there', []), undefined)
+  assert.equal(discoveryIntent('where should I go?', [])?.type, 'clarify')
+  assert.equal(discoveryIntent('recommend something fun', [])?.type, 'clarify')
+})
+test('categories reuse the public guide and respect local search constraints', () => {
+  assert.equal(first('recommend a good café'), 'Seven Seeds')
+  assert.equal(first('best restarant in Melbourne'), 'Supernormal')
+  assert.equal(first('what musuem should I visit?'), 'Melbourne Museum')
+  assert.equal(query('the most popular beach around here').near, true)
+  assert.equal(first('any nice restaurants in Melbourne?'), 'Supernormal')
+  assert.equal(first('推荐个博物馆'), 'Melbourne Museum')
+  assert.equal(query('best cafe in Carlton').area, 'carlton')
+  assert.equal(query('the closest beach to me').near, true)
+  assert.equal(query('a coffee shop nearby').near, true)
+  assert.equal(query('recommend a beach near Brighton').area, 'brighton')
+  assert.equal(query('drive to a nice beach').mode, 'car')
+  assert.equal(guidePicks(query('a beach in Sydney')).length, 0)
+  assert.equal(guidePicks(query('nearest beach')).length, 0)
+})
+test('protect exact names, negatives and actual trip questions from the recommendation path', () => {
+  for (const text of [
+    'Walk to the University of Melbourne',
+    'Take me to the National Gallery of Victoria',
+    'the Beach Road',
+    'Brighton Beach',
+    'Take me to St Kilda Beach',
+    'visit Beach Road',
+    'Drive to Port Melbourne Beach',
+    'how do i get to st kilda beach',
+    'take me to the royal botanic gardens',
+    'Best Western',
+    '7 Beach Road',
+    'South Melbourne Market',
+    'Beach Street',
+    'Peach Tree Road',
+    'Take me to Beech Street',
+    'take me to Queen Victoria Market',
+    'a tram to South Melbourne Market',
+    'what’s the best way to get from Southern Cross to Brighton Beach?',
+    'Where do I change?',
+    'the fastest route to Melbourne Museum',
+    'From Flinders Street to St Kilda Beach',
+    'take me to Melbourne Central',
+    '不要推荐海滩',
+    "don't recommend a beach",
+    'cancel',
+    'which platform?',
+    '从 Southern Cross 坐 tram 去墨大',
+    '我想去圣基尔达海滩',
+    'Where is the nearest tram stop?',
+  ])
+    assert.equal(discoveryIntent(text, []), undefined, text)
+  const place = { id: 'b', label: 'Best Beach', point: { name: 'Pin', lat: -37.84, lon: 144.93 } }
+  assert.equal(discoveryIntent('Best Beach', [place]), undefined)
+  assert.equal(discoveryIntent('go to Best Beach', [place]), undefined)
+})

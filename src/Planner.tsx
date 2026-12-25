@@ -267,8 +267,9 @@ export function Planner({
           focus = 1
         } else {
           const c = guide.candidate
-          select(1, c.point, c.favoriteId)
-          if (!points[0]) focus = 0
+          const index = guide.index ?? 1
+          select(index, c.point, c.favoriteId)
+          if (!points[1 - index]) focus = 1 - index
         }
         onMapHandled?.()
         if (focus !== undefined) {

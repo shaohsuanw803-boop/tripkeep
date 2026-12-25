@@ -19,6 +19,8 @@ const privateOrUnsupported =
 const flags = /^[\p{Script=Han}a-z ,.?!'’、。-]*$/iu
 export const speechPlaces = [
   'Flinders Street Station',
+  'beach',
+  'St Kilda Beach',
   'Melbourne Museum',
   'Docklands',
   'Melbourne Central',

@@ -5,7 +5,9 @@ import { aliasKey, type Favorite } from './favorites.ts'
 import { englishTravel } from './travelEnglish.ts'
 import { routeRequest } from './routeRequest.ts'
 
-export type CatPick = ({ candidate: PlaceCandidate } | { term: string; addNumber?: boolean }) & {
+export type CatPick = (
+  { candidate: PlaceCandidate; index?: number } | { term: string; addNumber?: boolean }
+) & {
   mode?: TravelMode
 }
 export type MapPick = { point: PlaceCandidate['point']; index?: number } | { guide: CatPick }
@@ -43,8 +45,8 @@ export function catDestination(raw: string, pins: Favorite[]): CatPick | undefin
   const candidate = stationOnStreet(entry.term)
   if (candidate && !pins.some((f) => aliasKey(f.label) === aliasKey(entry.term)))
     return { candidate, mode: entry.mode }
-  // Drop the travel words in the editor. An explicit tap on a suggestion
-  // stays necessary before a location can be used in a route.
+  // A term requests a local lookup inside the cat. Only a confirmed result
+  // or an explicitly chosen address can be passed to the editor.
   if (!/^(?:go|take me|navigate|drive|walk) to /iu.test(text)) return
   const request = routeRequest(text, pins)
   if (!request || request.from || request.to !== entry.term) return

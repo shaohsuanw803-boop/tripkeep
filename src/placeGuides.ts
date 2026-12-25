@@ -859,6 +859,21 @@ export const guides: Guide[] = [
     checked,
   },
   {
+    name: 'Sandridge Beach',
+    kind: 'beach',
+    lat: -37.84092,
+    lon: 144.91496,
+    website:
+      'https://www.portphillip.vic.gov.au/explore-the-city/beaches-parks-and-playgrounds/find-a-beach',
+    info: [
+      'A quieter stretch of sand in Port Melbourne with views of the city skyline.',
+      '位于 Port Melbourne，沙滩较清静，还能远眺市区天际线。',
+    ],
+    source:
+      'https://www.portphillip.vic.gov.au/explore-the-city/beaches-parks-and-playgrounds/find-a-beach',
+    checked,
+  },
+  {
     name: 'Elwood Beach',
     kind: 'beach',
     lat: -37.88973,
