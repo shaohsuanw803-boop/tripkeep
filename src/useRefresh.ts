@@ -43,7 +43,7 @@ export function useRefresh(
         message(tr('This trip has been deleted.', '该行程已被删除'))
         return
       }
-      let data: Change[], info: string
+      let data: Change[], info: string | undefined
       try {
         data = await refresh(j, signal)
         info = !data.length
@@ -53,7 +53,7 @@ export function useRefresh(
                 'Some services couldn’t be matched. Check the timetable.',
                 '部分班次无法匹配，请核对时刻表',
               )
-            : tr('Original service checked. Your plan is unchanged.', '已查询原班次，原计划保持不变')
+            : undefined
       } catch (e) {
         if (signal.aborted) return
         data = j.legs.flatMap((l, index): Change[] =>
@@ -64,12 +64,15 @@ export function useRefresh(
       if (signal.aborted) return
       const accepted = await updateTrip(j.id, { changes: data, ticket })
       await sync(!!accepted)
-      if (accepted && !signal.aborted)
-        message(
-          accepted.changes.some((c) => c.previous)
-            ? tr('No new update. Check the previous disruption.', '未能确认最新车况，保留上次异常供核对')
-            : info,
-        )
+      // Checked time is already visible beside Refresh. Keep the map clear
+      // for the updated arrival or a service-specific alert.
+      if (accepted && !signal.aborted) {
+        if (accepted.changes.some((c) => c.previous))
+          message(
+            tr('No new update. Check the previous disruption.', '未能确认最新车况，保留上次异常供核对'),
+          )
+        else if (info) message(info)
+      }
     } catch {
       if (!signal.aborted) {
         failure()

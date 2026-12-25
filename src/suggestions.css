@@ -243,3 +243,140 @@
     font-size: 13.5px;
   }
 }
+
+.instantIcon:is(.coast, .shop, .groceries, .fuel, .airport) {
+  background: #e9f1fb;
+  color: #365d89;
+}
+.instantIcon:is(.cafe, .dining, .bar) {
+  background: #fff1e4;
+  color: #924d1e;
+}
+.instantIcon.health {
+  background: #fbe9e8;
+  color: #a13c41;
+}
+.instantIcon:is(.sight, .school, .hotel, .library) {
+  background: #f1edff;
+  color: #624788;
+}
+.venueSelected {
+  width: min(352px, calc(100% - 28px));
+  background: #fff;
+  border-radius: 23px;
+  border: 1px solid #132e1814;
+  padding: 13px 13px 8px;
+  box-shadow:
+    0 4px 20px #1227181a,
+    0 1px 4px #142f2112;
+  gap: 7px;
+  pointer-events: auto;
+}
+.venueDetails {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  line-height: 1.35;
+}
+.venueDetails strong,
+.venueDetails small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.venueDetails strong {
+  font-size: 16px;
+  font-weight: 760;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.venueDetails small {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.venueDetails .instantIcon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.venueDetails
+  .instantIcon:not(
+    .health,
+    .shop,
+    .coast,
+    .fuel,
+    .cafe,
+    .dining,
+    .groceries,
+    .sight,
+    .hotel,
+    .school,
+    .library,
+    .bar,
+    .airport
+  ) {
+  background: #e8f5ef;
+  color: var(--brand-dark);
+}
+.map .venueSelected .pinButtons {
+  width: 100%;
+  box-shadow: none;
+  padding: 0;
+  gap: 5px;
+}
+.venueSelected .pinButtons button:not(.cancelPin) {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 8px;
+}
+@media (max-width: 760px) {
+  .app.home:not(.landing) .map:has(.venueSelected) .centrePin {
+    display: none;
+  }
+  .app.home:not(.landing) .venueSelected {
+    bottom: 19px;
+    padding-block: 8px;
+  }
+  .app.home:not(.landing) .venueSelected .pinButtons button {
+    min-height: 38px;
+  }
+}
+@media (max-width: 355px) {
+  .venueSelected {
+    width: calc(100% - 16px);
+    padding: 10px 8px 7px;
+  }
+  .venueSelected .pinButtons button:not(.cancelPin) {
+    padding-inline: 4px;
+  }
+}
+
+.instantHeading .showPlaceMap {
+  padding: 7px 11px;
+  min-height: 36px;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  border-radius: 18px;
+  color: var(--brand-dark);
+  background: #ebf6ed;
+  font-size: 13px;
+  font-weight: 720;
+}
+.instantHeading:has(.showPlaceMap) {
+  align-items: center;
+  margin-top: 8px;
+}
+.instantHeading .showPlaceMap:hover {
+  background: #dfefdf;
+}
+.map .pinActions.venueSelected {
+  width: min(342px, calc(100% - 24px));
+}

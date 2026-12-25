@@ -165,15 +165,15 @@ export function RouteRow({
           {displayEnd !== arrival && (
             <>
               {' '}
-              {tr('· Due ', '· 原定')} {overnight(j) ? tr('next day ', '次日 ') : ''}
+              {tr('· Scheduled arrival ', '· 原定')} {overnight(j) ? tr('next day ', '次日 ') : ''}
               {time(arrival)} {tr('', '到')}
             </>
           )}
         </div>
       )}
       {!item.firstService.forecast && displayEnd !== arrival && (
-        <div className="late">
-          {tr('Due ', '原定')} {overnight(j) ? tr('next day ', '次日 ') : ''}
+        <div className="late scheduleNote">
+          {tr('Scheduled arrival ', '原定')} {overnight(j) ? tr('next day ', '次日 ') : ''}
           {time(arrival)} {tr('', '到')}
         </div>
       )}

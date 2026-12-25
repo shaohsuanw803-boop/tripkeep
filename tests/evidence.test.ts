@@ -52,6 +52,24 @@ const update = (at = stamp, delay = 0): Change => ({
 })
 const result = (j: Journey, c: Change[]): Result => ({ journey: j, changes: c })
 
+test('Tram 58 shows a fresh one-minute arrival change without a false disruption after the estimate disappears', () => {
+  const j = trip()
+  const minor = { ...update(stamp, 1), start: undefined }
+  assert.equal(destinationEstimate(result(j, [minor]), stamp), j.legs[0].end + m)
+  assert.deepEqual(preserveEvidence(j, [minor], [], stamp + 4 * m), [])
+  assert.equal(lastWarning(j, [minor], stamp + 4 * m), undefined)
+  for (const event of [
+    update(stamp, -1),
+    update(stamp, 2),
+    { ...minor, end: j.legs[0].end + 5 * m, start: j.legs[0].start + m },
+    cancel,
+  ]) {
+    const changes = preserveEvidence(j, [event], [], stamp + 4 * m)
+    assert.ok(changes[0]?.previous)
+    assert.ok(lastWarning(j, changes, stamp + 4 * m))
+  }
+})
+
 test('a failed refresh retains a dated cancellation without a new alert, ETA or recommendation', () => {
   const j = trip()
   const failed = preserveEvidence(

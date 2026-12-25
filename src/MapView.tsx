@@ -30,6 +30,40 @@ import { coords, line, color, short } from './utils.ts'
 
 type XY = [number, number]
 type View = { center: XY; zoom: number }
+
+// Keep the original coordinates and offset just the numbered buttons. The
+// short leaders connect close neighbours to their real map positions.
+function matchLabels(anchors: XY[], width: number, height: number) {
+  const placed: XY[] = []
+  return anchors.map(([x, y], index) => {
+    if (x < 0 || x > width || y < 0 || y > height) return
+    const usable = ([left, top]: XY) =>
+      left >= 21 &&
+      left <= width - 21 &&
+      top >= 22 &&
+      top <= height - 36 &&
+      !(top < 78 && (left < 83 || left > width - 130)) &&
+      !(top > height - 100 && left < 180) &&
+      !(top > height - 200 && left > width - 78 && height > 400) &&
+      placed.every(([a, b]) => Math.hypot(a - left, b - top) >= 40)
+    const candidates: XY[] = [[x, y]]
+    for (const radius of [34, 46, 68, 88]) {
+      for (let step = 0; step < 12; step++) {
+        const angle = (step * Math.PI) / 6
+        candidates.push([x + Math.cos(angle) * radius, y + Math.sin(angle) * radius])
+      }
+    }
+    const slot =
+      candidates.find(
+        (p, i) =>
+          usable(p) &&
+          (!i || anchors.every(([a, b], j) => index === j || Math.hypot(a - p[0], b - p[1]) >= 23)),
+      ) ?? candidates.find(usable)
+    if (!slot) return
+    placed.push(slot)
+    return { left: slot[0], top: slot[1], x, y }
+  })
+}
 function frame(points: XY[], width: number, height: number, maxZoom = 16): View {
   const [west, south, east, north] = bbox({ type: 'MultiPoint', coordinates: points })
   const { longitude, latitude, zoom } = fitBounds({
@@ -469,6 +503,13 @@ export default function MapView({
   })()
   const RoadIcon = road?.mode === 'car' ? CarFront : Footprints
   const slots: XY[] = []
+  const pins =
+    search?.matches &&
+    matchLabels(
+      search.matches.map((p) => project(coords(p))),
+      w,
+      h,
+    )
   const selected = options?.length ? [] : [j?.from ?? active?.[0], j?.to ?? active?.[1]]
   const pointCount = selected.filter(Boolean).length
   const hint = (search?.focused ?? 1) ? tr('destination', '终点') : tr('start', '起点')
@@ -496,18 +537,31 @@ export default function MapView({
           onPick={onPick}
         />
       )}
+      {pins && (
+        <svg className="matchLeaders" width="100%" height="100%" aria-hidden>
+          {pins.map(
+            (label, i) =>
+              label &&
+              (label.x !== label.left || label.y !== label.top) && (
+                <g key={i}>
+                  <line x1={label.x} y1={label.y} x2={label.left} y2={label.top} />
+                  <circle cx={label.x} cy={label.y} r="3.5" />
+                </g>
+              ),
+          )}
+        </svg>
+      )}
       {options?.map((p, i) => {
         const { left, top } = position(p)
-        if (search?.matches) {
-          // Coincident building entrances remain selectable in the numbered list.
-          if (slots.some(([x, y]) => Math.hypot(x - left, y - top) < 32)) return null
-          slots.push([left, top])
+        if (pins) {
+          const label = pins[i]
+          if (!label) return null
           return (
             <button
               className="mapMatch"
               key={i}
               type="button"
-              style={{ left, top }}
+              style={{ left: label.left, top: label.top }}
               aria-label={tr('Choose result ', '选择结果 ') + (i + 1) + ' · ' + p.name}
               title={[p.name, p.detail].filter(Boolean).join(' · ')}
               onClick={() => onPick?.(p)}

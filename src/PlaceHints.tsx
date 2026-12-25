@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { Bus, TrainFront, TramFront, Star, History, MapPin, Landmark, CornerUpLeft } from 'lucide-react'
 import { tr, displayName, savedLabel } from './language.ts'
 import { byProximity, distanceFrom, relativeTo, type SearchOrigin } from './searchOrigin.ts'
@@ -7,11 +7,16 @@ import { samePoint } from './shortcuts.ts'
 import type { Favorite } from './favorites.ts'
 import type { Point } from './types.ts'
 import type { MatchPlace, PlaceKind } from './placeCatalogue.ts'
+import { suggestPlaces } from './localPlaces.ts'
+import { categories, type VenueKind } from './venueData.ts'
+import { venueLabel, venueIcon } from './venueSymbols.ts'
 import './suggestions.css'
 
 export type Hint = {
   point: Point
-  kind: PlaceKind | 'saved' | 'recent' | 'landmark'
+  kind: PlaceKind | 'saved' | 'recent' | 'landmark' | 'venue'
+  venue?: VenueKind
+  group?: boolean
   title: string
   detail: string
   corrected?: boolean
@@ -32,6 +37,7 @@ const icons = {
   saved: Star,
   recent: History,
   landmark: Landmark,
+  venue: MapPin,
 }
 const kinds = {
   train: tr('Train station', '火车站'),
@@ -41,9 +47,21 @@ const kinds = {
   saved: tr('Saved', '收藏'),
   recent: tr('Recent', '最近'),
   landmark: tr('Landmark', '地标'),
+  venue: tr('Place', '地点'),
 }
 function makeHint(match: MatchPlace): Hint {
   const { point, kind, corrected } = match
+  if (match.venue) {
+    return {
+      point,
+      kind,
+      corrected,
+      venue: match.venue,
+      group: match.group,
+      title: point.name,
+      detail: [venueLabel(match.venue), point.detail].filter(Boolean).join(' · '),
+    }
+  }
   const tram = kind === 'tram' ? point.name.match(/\s*#([a-z]?\d+[a-z]?)$/i) : null
   return {
     point,
@@ -57,8 +75,8 @@ function makeHint(match: MatchPlace): Hint {
   }
 }
 
-// Search terms do not leave this device. The worker has no access to favorites,
-// saved trips or device location. Its only input is a fragment of a place name.
+// Favorites and trip history stay in this component. The local index uses
+// just the query and a distance reference. Typing never requests GPS.
 export function useSuggestions(
   enabled: boolean,
   term: string,
@@ -67,61 +85,48 @@ export function useSuggestions(
   recent: Point[],
   origin: SearchOrigin,
 ) {
-  const worker = useRef<Worker | undefined>(undefined)
   const [result, setResult] = useState<Request>()
   const [active, setActive] = useState(-1)
   const [hidden, setHidden] = useState(false)
   const query = term.trim()
+  const { lat, lon } = origin.point
   useEffect(() => {
-    if (!enabled || typeof Worker === 'undefined') return
-    let instance: Worker
-    try {
-      instance = new Worker(new URL('./placeSearch.worker.ts', import.meta.url), { type: 'module' })
-    } catch {
-      return
-    }
-    worker.current = instance
-    instance.onerror = (e) => {
-      e.preventDefault()
-      worker.current = undefined
-      instance.terminate()
-      setResult(undefined)
-    }
-    return () => {
-      instance.terminate()
-      worker.current = undefined
-    }
-  }, [enabled])
-  const revision = useRef(0)
-  useEffect(() => {
-    const current = worker.current
-    const id = ++revision.current
     setActive(-1)
     setHidden(false)
     setResult(undefined)
-    if (!enabled || !current || query.length < 2 || query.length > 96) return
-    current.onmessage = (e: MessageEvent<{ id: number; matches: MatchPlace[] }>) => {
-      if (id === revision.current && id === e.data.id) setResult({ term: query, items: e.data.matches })
-    }
-    current.postMessage({ id, term: query })
+    if (!enabled || query.length < 2 || query.length > 96) return
+    let stop: (() => void) | undefined
+    const timer = window.setTimeout(() => {
+      stop = suggestPlaces(query, { lat, lon }, (items) => setResult({ term: query, items }))
+    }, 55)
     return () => {
-      current.onmessage = null
+      clearTimeout(timer)
+      stop?.()
     }
-  }, [enabled, query])
+  }, [enabled, query, lat, lon])
   const items = useMemo(() => {
     if (!enabled || hidden || query.length < 2 || query.length > 96) return []
     const q = normalize(query)
     if (!q) return []
     const list: Hint[] = []
+    const catalog = result?.term === query ? result.items : []
+    const venues = catalog.filter((m) => m.kind === 'venue')
+    const grouped = venues.some((m) => m.group)
+    const limit = grouped ? 10 : venues.some((m) => m.exact) ? 6 : 4
     const add = (item: Hint) => {
       if (
-        list.length >= 4 ||
+        list.length >= limit ||
         samePoint(item.point, opposite) ||
         list.some(
           (h) =>
             samePoint(h.point, item.point) ||
             (normalize(h.point.name) === normalize(item.point.name) &&
-              h.point.detail === item.point.detail),
+              (item.venue && h.venue
+                ? h.venue === item.venue &&
+                  h.point.detail === item.point.detail &&
+                  Math.abs(h.point.lat - item.point.lat) + Math.abs(h.point.lon - item.point.lon) <
+                    0.0005
+                : h.point.detail === item.point.detail)),
         )
       )
         return
@@ -155,14 +160,32 @@ export function useSuggestions(
         })
       }
     const major = publicSearchPlaces.filter((s) => s.variants.some(includes)).slice(0, 2)
-    const catalog = result?.term === query ? result.items : []
-    const exact = catalog.filter((m) => normalize(m.point.name) === q || m.point.detail === 'VIC ' + q)
+    const stops = catalog.filter((m) => m.kind !== 'venue')
+    const exact = stops.filter(
+      (m) => m.exact || normalize(m.point.name) === q || m.point.detail === 'VIC ' + q,
+    )
+    // Named categories like "beach" refer to actual destinations, not bus
+    // stops on Beach Road. A full station name still selects the station.
+    if (grouped) {
+      venues.forEach((m) => add(makeHint(m)))
+      if (venues.length && !venues.some((m) => m.corrected)) return list
+    }
     exact.forEach((m) => add(makeHint(m)))
+    venues.filter((m) => m.exact).forEach((m) => add(makeHint(m)))
     for (const { point } of major) {
       const kind = point.name.endsWith(' Station') ? 'train' : 'landmark'
       add({ point, kind, title: point.name, detail: point.detail ?? kinds[kind] })
     }
-    if (list.length < 4) byProximity(catalog, origin).forEach((m) => add(makeHint(m)))
+    const nearby = byProximity(stops, origin)
+    const first = nearby[0]
+    if (first && first.kind === 'area' && (!first.corrected || !venues.some((m) => !m.corrected)))
+      add(makeHint(first))
+    venues
+      .filter((m) => !m.corrected)
+      .slice(0, 3)
+      .forEach((m) => add(makeHint(m)))
+    nearby.forEach((m) => add(makeHint(m)))
+    venues.forEach((m) => add(makeHint(m)))
     return list
   }, [enabled, query, opposite, favorites, recent, result, hidden, origin])
   function keyboard(e: KeyboardEvent<HTMLInputElement>, select: (h: Hint) => void) {
@@ -205,8 +228,10 @@ export function PlaceHints({
   origin,
   active,
   select,
+  showGroup,
 }: {
   items: Hint[]
+  showGroup?: () => void
   origin: SearchOrigin
   active: number
   select: (h: Hint) => void
@@ -215,14 +240,26 @@ export function PlaceHints({
   return (
     <section className="instantPlaces" aria-label={tr('Local suggestions', '本地建议')}>
       <div className="instantHeading">
-        <strong>
-          {items[0]?.corrected ? tr('Did you mean?', '你要找的是') : tr('Suggestions', '搜索建议')}
-        </strong>
+        {showGroup ? (
+          <button
+            type="button"
+            className="showPlaceMap"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={showGroup}
+          >
+            <MapPin size={15} aria-hidden />
+            {tr('Show on map', '在地图上查看')}
+          </button>
+        ) : (
+          <strong>
+            {items[0]?.corrected ? tr('Did you mean?', '你要找的是') : tr('Suggestions', '搜索建议')}
+          </strong>
+        )}
         <span>{relativeTo(origin)}</span>
       </div>
       <div id="tripkeep-places" role="listbox" aria-label={tr('Place suggestions', '地点建议')}>
         {items.map((h, i) => {
-          const Icon = icons[h.kind]
+          const Icon = h.venue ? venueIcon(h.venue) : icons[h.kind]
           return (
             <button
               role="option"
@@ -235,7 +272,7 @@ export function PlaceHints({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => select(h)}
             >
-              <span className={'instantIcon ' + h.kind}>
+              <span className={'instantIcon ' + (h.venue ? categories[h.venue][2] : h.kind)}>
                 <Icon size={17} aria-hidden />
               </span>
               <span className="instantText">

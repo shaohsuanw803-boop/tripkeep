@@ -10,41 +10,59 @@ export async function checkConnections(browser) {
   let scenario = 'ok'
   const sent = [],
     problems = []
-  const bridge = gateway({}, undefined, async (url, opts) => {
-    const to = String(url)
-    sent.push(to)
-    if (to.includes('transport.vic.gov.au')) {
-      const good = new Headers(opts.headers).get('KeyID') === 'sample-vic'
-      if (!good) return new Response('denied', { status: 401 })
-      const msg = feeds.FeedMessage.create({
-        header: { gtfsRealtimeVersion: '2.0', timestamp: Math.floor(Date.now() / 1000) - 5 },
-        entity: [{ id: '1', tripUpdate: { trip: { tripId: 'tram_sample' } } }],
-      })
-      return new Response(Uint8Array.from(feeds.FeedMessage.encode(msg).finish()))
-    }
-    if (scenario === 'overload')
-      return Response.json(
-        { error: { code: '1305', message: 'DO-NOT-DISPLAY' } },
-        {
-          status: 429,
-          headers: { 'retry-after': '29' },
-        },
-      )
-    if (scenario === 'region')
-      return Response.json(
-        { error: { code: 'InvalidApiKey', message: 'DO-NOT-DISPLAY' } },
-        { status: 401 },
-      )
-    if (scenario === 'limit') return Response.json({ error: { code: 1302 } }, { status: 429 })
-    return Response.json({
-      choices: [
-        {
-          finish_reason: 'stop',
-          message: { content: JSON.stringify({ intent: 'go', from: 'P0', to: 'P1' }) },
-        },
-      ],
-    })
-  })
+  let protectedToken
+  const vault = {
+    read: () => protectedToken,
+    save: (token) => {
+      protectedToken = token
+    },
+    forget: () => {
+      protectedToken = undefined
+    },
+  }
+  const start = () =>
+    gateway(
+      {},
+      undefined,
+      async (url, opts) => {
+        const to = String(url)
+        sent.push(to)
+        if (to.includes('transport.vic.gov.au')) {
+          const good = new Headers(opts.headers).get('KeyID') === 'sample-vic'
+          if (!good) return new Response('denied', { status: 401 })
+          const msg = feeds.FeedMessage.create({
+            header: { gtfsRealtimeVersion: '2.0', timestamp: Math.floor(Date.now() / 1000) - 5 },
+            entity: [{ id: '1', tripUpdate: { trip: { tripId: 'tram_sample' } } }],
+          })
+          return new Response(Uint8Array.from(feeds.FeedMessage.encode(msg).finish()))
+        }
+        if (scenario === 'overload')
+          return Response.json(
+            { error: { code: '1305', message: 'DO-NOT-DISPLAY' } },
+            {
+              status: 429,
+              headers: { 'retry-after': '29' },
+            },
+          )
+        if (scenario === 'region')
+          return Response.json(
+            { error: { code: 'InvalidApiKey', message: 'DO-NOT-DISPLAY' } },
+            { status: 401 },
+          )
+        if (scenario === 'limit') return Response.json({ error: { code: 1302 } }, { status: 429 })
+        return Response.json({
+          choices: [
+            {
+              finish_reason: 'stop',
+              message: { content: JSON.stringify({ intent: 'go', from: 'P0', to: 'P1' }) },
+            },
+          ],
+        })
+      },
+      undefined,
+      vault,
+    )
+  let bridge = start()
   const cat = await readFile('public/green-cat.svg')
   const server = createServer((req, res) =>
     bridge(req, res, () => {
@@ -74,7 +92,7 @@ export async function checkConnections(browser) {
     await p.goto(origin + '/api/tripkeep/connect?lang=zh')
     const vic = p.locator('#vic'),
       ai = p.locator('#ai')
-    const input = (l) => l.locator('input')
+    const input = (l) => l.locator('input[type="password"]')
     const verify = (l) => l.getByRole('button', { name: '验证连接' })
     const drop = (l) => l.getByRole('button', { name: '断开' })
     await vic.getByText('未连接').waitFor()
@@ -88,6 +106,7 @@ export async function checkConnections(browser) {
     await input(vic).press('Enter')
     await vic.getByText(/1 条电车班次更新/).waitFor()
     assert.equal(await input(vic).inputValue(), '')
+    assert.equal(protectedToken, undefined, 'a normal check is session-only')
     await input(ai).fill('sample-cn.test')
     await ai.locator('select').selectOption('glm')
     assert.equal(await input(ai).inputValue(), '')
@@ -271,6 +290,35 @@ export async function checkConnections(browser) {
       .waitFor()
     assert.doesNotMatch(await ai.innerText(), /[\u4e00-\u9fff]|DO-NOT-DISPLAY|sample-cn/)
     assert.deepEqual(problems, [])
+    const remember = vic.getByRole('checkbox', { name: 'Remember on this Windows account' })
+    await remember.waitFor()
+    assert.equal(await remember.isChecked(), false)
+    await remember.check()
+    await input(vic).fill('sample-bad')
+    await vic.getByRole('button', { name: 'Verify', exact: true }).click()
+    await vic.locator('output').filter({ hasText: /401/ }).waitFor()
+    assert.equal(protectedToken, undefined, 'a failed key is never saved')
+    await remember.check()
+    await input(vic).fill('sample-vic')
+    await vic.getByRole('button', { name: 'Verify', exact: true }).click()
+    await vic.getByText(/Saved with Windows protection/).waitFor()
+    assert.equal(protectedToken, 'sample-vic')
+    const verified = sent.length
+    bridge = start()
+    await p.reload()
+    await vic.getByText(/Saved with Windows protection/).waitFor()
+    assert.equal(sent.length, verified, 'no implicit provider call on restart')
+    assert.deepEqual(await p.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0])
+    assert.doesNotMatch(await p.locator('body').innerText(), /sample-vic|[\u4e00-\u9fff]/)
+    await vic.getByRole('button', { name: 'Disconnect', exact: true }).click()
+    await remember.waitFor()
+    assert.equal(protectedToken, undefined)
+    bridge = start()
+    await p.reload()
+    await remember.waitFor()
+    assert.equal(await remember.isChecked(), false)
+    assert.deepEqual(problems, [])
+    console.log('PASS Victoria opt-in, failed check, restart without network and permanent disconnect')
     console.log('PASS English connection form, local key checks and provider errors')
     console.log('PASS dotted workspace keys, local rejection of masked or misrouted keys, no key reuse')
     console.log(

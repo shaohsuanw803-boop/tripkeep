@@ -106,6 +106,50 @@ export async function checkMapSearch(browser, origin) {
     await btn('Where to?').click()
     const dest = field('Destination')
     await p.locator('input[name="destination"]:focus').waitFor()
+    for (const [query, expected] of [
+      ['beach near me', /Beach/],
+      ['加油站', /Petrol station/],
+      ['7/11', /7-Eleven/i],
+      ['coffee Carlton', /Café/],
+      ['Victoria St/Melville Rd', /Victoria St.*Melville Rd/i],
+      ['beach', /Beach/],
+    ]) {
+      await dest.fill(query)
+      await first.filter({ hasText: expected }).waitFor()
+      assert.ok(await first.locator('.placeDistance').isVisible())
+      if (query !== 'beach') await dest.clear()
+    }
+    assert.equal(await options.count(), 10)
+    assert.ok(
+      (await options.allTextContents()).every((s) => s.includes('Beach') && !s.includes('Tram stop')),
+    )
+    await btn('Show on map').click()
+    await p.locator('.matchHeading').waitFor()
+    assert.equal(await p.locator('.matchNumber').count(), 10)
+    for (const [width, height] of [
+      [390, 844],
+      [320, 568],
+      [1366, 760],
+    ]) {
+      await p.setViewportSize({ width, height })
+      await p.waitForFunction(
+        ([w, h]) => {
+          const pins = Array.from(document.querySelectorAll('.mapMatch'), (el) =>
+            el.getBoundingClientRect(),
+          )
+          if (innerWidth !== w || innerHeight !== h || pins.length !== 10) return false
+          return pins.every((a, i) =>
+            pins.every((b, j) => i === j || Math.hypot(a.x - b.x, a.y - b.y) >= 38),
+          )
+        },
+        [width, height],
+      )
+    }
+    await p.getByRole('button', { name: /Choose result \d+ · St Kilda Beach/ }).click()
+    assert.equal(await dest.inputValue(), 'St Kilda Beach')
+    await btn('Clear destination').click()
+    assert.equal(await p.evaluate(() => window.sensorCalls), 0)
+    assert.deepEqual(requests, [], 'categories, stop names and map markers stay local')
     await p.keyboard.type('do')
     await first.filter({ hasText: 'Docklands' }).waitFor()
     await p.keyboard.type('gland')
@@ -151,10 +195,12 @@ export async function checkMapSearch(browser, origin) {
     await dest.press('ArrowDown')
     assert.equal(await dest.getAttribute('aria-activedescendant'), 'hint-0')
     await dest.press('Enter')
-    await btn('Find transit routes').waitFor()
     assert.equal(await p.evaluate(() => window.sensorCalls), 0)
-    assert.equal(requests.length, 0)
-    await btn('Find transit routes').click()
+    assert.equal(
+      await btn('Find transit routes').count(),
+      0,
+      'A final keyboard pick must route directly',
+    )
     const rows = p.locator('.routeRow')
     await rows.nth(1).waitFor()
     await checkTrip()
@@ -190,11 +236,10 @@ export async function checkMapSearch(browser, origin) {
       assert.equal(new Set(requests.map((u) => u.searchParams.get(key))).size, 1)
 
     // If a trip starts with a drive, one explicit click on Transit looks up
-    // alternatives. Merely selecting a mode before the first lookup sends nothing.
+    // alternatives. With two confirmed places, choosing a mode is sufficient.
     await btn('Edit start and destination').click()
     await btn('Drive').click()
-    assert.equal(requests.length, 3)
-    await btn('Find a drive').click()
+    assert.equal(await btn('Find a drive').count(), 0)
     await p.locator('.roadFigures').waitFor()
     holdTransit = true
     const firstTransit = p.waitForRequest((req) => new URL(req.url()).pathname.endsWith('/plan'))

@@ -29,10 +29,14 @@ if not errorlevel 1 (
   start "" "http://127.0.0.1:4188/"
   exit /b 0
 )
-call npm.cmd run preview -- --open
+if exist ".tripkeep-4191.local" (
+  node node_modules\vite\bin\vite.js preview --host 127.0.0.1 --port 4191 --strictPort --open
+) else (
+  call npm.cmd run preview -- --open
+)
 if not errorlevel 1 exit /b 0
 :failed
-echo Could not start Tripkeep. Check port 4188 and see README.md.
+echo Could not start Tripkeep. Check the local preview port and see README.md.
 pause
 exit /b 1
 :conflict

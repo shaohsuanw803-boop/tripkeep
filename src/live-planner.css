@@ -22,8 +22,14 @@
   font-size: 13px;
 }
 .map .pinTrigger[hidden],
+.app.home:has(.planner.hasHints) .map .pinTrigger span,
 .landing .pinTrigger span {
   display: none;
+}
+.app.home:has(.planner.hasHints) .map .pinTrigger {
+  width: 44px;
+  height: 44px;
+  padding: 0;
 }
 .landing .pinTrigger {
   top: calc(var(--mapInset, 16px) + 72px);
@@ -134,6 +140,21 @@
   color: white;
   background: var(--brand);
   border: 3px solid white;
+}
+.map .matchLeaders {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  fill: var(--brand);
+  stroke: var(--brand);
+  stroke-width: 1.6;
+  filter: drop-shadow(0 0 1px white);
+}
+.map .matchLeaders circle {
+  stroke: white;
+}
+.map:has(.pinActions) .matchLeaders {
+  visibility: hidden;
 }
 .map .mapMatch:is(:hover, :focus-visible) {
   z-index: 4;
@@ -291,4 +312,24 @@
 /* A multi-transfer answer uses one short line per change. */
 .answerCard > p {
   white-space: pre-line;
+}
+
+.planner .modeNote {
+  color: var(--muted);
+  text-align: center;
+  font-size: 13px;
+  margin: 9px 0;
+}
+.planner .retryDirections {
+  margin-inline-start: 12px;
+  min-height: 40px;
+}
+.planner .roadPending {
+  margin: 13px auto;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: var(--muted);
 }

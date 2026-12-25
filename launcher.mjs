@@ -47,6 +47,22 @@ function upToDate() {
     return false
   if (statSync('dist/voice/zh-0.22.tar.gz').size !== statSync('public/voice/zh-0.22.tar.gz').size)
     return false
+  const assets = join('dist', 'assets')
+  if (!existsSync(assets)) return false
+  const names = readdirSync(assets)
+  for (const name of ['melbourne-pois.bin', 'venue-icons.svg']) {
+    const [stem, ext] = name.split('.')
+    const size = statSync(join('src', 'data', name)).size
+    if (
+      !names.some(
+        (file) =>
+          file.startsWith(stem + '-') &&
+          file.endsWith('.' + ext) &&
+          statSync(join(assets, file)).size === size,
+      )
+    )
+      return false
+  }
   const built = statSync(output).mtimeMs
   return [
     'package.json',
@@ -90,6 +106,11 @@ else if (process.argv[2] === 'ready') process.exitCode = upToDate() ? 0 : 1
 else if (process.argv[2] === 'preview') {
   // A temporary upgrade can coexist with an existing transport session. Only
   // reopen a known preview whose exact HTML and bridge match this release.
-  const original = await previewState(local)
-  process.exitCode = original !== 0 && (await previewState(upgradePreview)) === 0 ? 3 : original
+  if (existsSync('.tripkeep-4191.local')) {
+    const preferred = await previewState(upgradePreview)
+    process.exitCode = preferred === 0 ? 3 : preferred
+  } else {
+    const original = await previewState(local)
+    process.exitCode = original !== 0 && (await previewState(upgradePreview)) === 0 ? 3 : original
+  }
 } else process.exitCode = 2

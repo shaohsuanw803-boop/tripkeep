@@ -72,7 +72,6 @@ export async function checkPlatform(browser, origin) {
     await click('搜索目的地')
     await click('The University of Melbourne', p.locator('.quickList'))
     await click('Southern Cross Station', p.locator('.quickList'))
-    await click('查询公交路线')
     await p.locator('.routeRow').first().click()
     await p.locator('.rideSummary').waitFor()
     assert.match(await header.innerText(), /4 号站台/)

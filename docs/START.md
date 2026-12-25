@@ -1,5 +1,7 @@
 # Tripkeep 2.3 · 墨尔本出行
 
+> This guide describes version 2.3. For current directions, see [Tripkeep 3.0](../README.md#plan-a-real-trip) and the [Tram 58 check](V30.md).
+
 你在 Southern Cross 看好了一班车，没点「开始导航」就关了页面。到了 Melbourne Central，想知道原来选的是哪一班电车。**重新打开 Tripkeep，就能回到原来的班次、换乘站和站台。** 查新路线和打开旧行程是两个独立操作。
 
 [English README](../README.md) · [技术方案](V2_DESIGN.md) · [实时车况和小途设置](V23.md) · [本机助手原理](V21_AGENT.md)

@@ -12,8 +12,13 @@ export function eventLabel(j: Journey, c: Observation) {
   if (c.status !== 'updated') return
   const start = c.start === undefined ? 0 : c.start - leg.start
   const end = c.end === undefined ? 0 : c.end - leg.end
-  const delta = Math.abs(start) >= MINUTE ? start : end
-  if (Math.abs(delta) < MINUTE) {
+  // A small positive drift is visible while fresh. If the feed withdraws
+  // that forecast, don't turn it into a lasting disruption warning. An
+  // earlier service, changed platform or larger arrival shift still matters.
+  const significant = (ms: number) => ms <= -MINUTE || ms >= 2 * MINUTE
+  const departure = significant(start)
+  const delta = departure ? start : end
+  if (!significant(delta)) {
     const platform = platformInfo(leg, c, c.checkedAt)
     if (platform.changed)
       return (
@@ -23,7 +28,7 @@ export function eventLabel(j: Journey, c: Observation) {
       )
     return
   }
-  const event = Math.abs(start) >= MINUTE ? tr('Departure', '发车') : tr('Arrival', '到站')
+  const event = departure ? tr('Departure', '发车') : tr('Arrival', '到站')
   return (
     event +
     (delta < 0 ? tr(' early by ', '提前 ') : tr(' delayed by ', '晚点 ')) +

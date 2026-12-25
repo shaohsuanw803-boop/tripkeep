@@ -20,7 +20,15 @@ The [build script](scripts/build_places.py) filters to the online search rectang
 
 For a refresh, download both files from the sources above and run `python -B scripts/build_places.py AU.zip public_transport_stops.geojson` in the project root. Review changes, run the catalogue tests, and rebuild. The app works from the included catalogue without these downloads.
 
-## Optional transport updates and text interpretation in 2.2
+### Shops, attractions and beaches
+
+The [local place database](src/data/melbourne-pois.bin) is © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). It is distributed separately under the [Open Database Licence 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [Victoria extract from Geofabrik](https://download.geofabrik.de/australia-oceania/australia/victoria.html) used for 3.0 is dated 24 December 2026 UTC. The code licence does not replace the database licence. Redistributors should keep this notice, attribution and the machine-readable database available.
+
+The [importer](scripts/build_pois.py) filters public features to 144–146.2° E and 37.2–38.7° S, assigns categories, chooses representative points, resolves localities and merges duplicates. The resulting 58,088 rows include surrounding areas. The downloadable file is gzip-compressed UTF-8 JSON. Each row starts with name, latitude, longitude and category. Optional fields hold suburb, address, a public reference signal and aliases. The [schema](src/venueData.ts) and [ranking rules](src/venueOrder.ts) document their use. Some bayside beaches featured in [Visit Melbourne](https://www.visitmelbourne.com/regions/melbourne/see-and-do/nature-and-wildlife/beaches-and-coastlines) get a small boost in generic beach searches. No visitor numbers or star ratings are provided.
+
+To refresh, install Python packages `osmium==4.4.0` and `shapely==2.2.0`, download the Victoria PBF from Geofabrik, then run `python -B scripts/build_pois.py victoria-latest.osm.pbf`. Rebuild the app after reviewing coverage and running the local search tests. Regenerate the bundled Lucide artwork with `npm run icons:places`. Normal use requires no Python installation.
+
+## Optional transport updates and text interpretation
 
 - The [Victoria Department of Transport and Planning, GTFS Realtime](https://opendata.transport.vic.gov.au/dataset/gtfs-realtime) supplies trip updates under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The local bridge extracts relevant events, normalizes dates and displays translated descriptions. The demonstration contains synthetic events. Public station pins and the online examples in the [connection guide](docs/V23.md) use data from Transport Victoria via Transitous. Station names are reformatted, and original and forecast times are labeled separately. No endorsement is implied.
 - [GTFS Realtime bindings](https://github.com/MobilityData/gtfs-realtime-bindings) are licensed under [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). The Node process uses the published `gtfs-realtime-bindings` package. No feed archive, provider credential or installed package tree is included.

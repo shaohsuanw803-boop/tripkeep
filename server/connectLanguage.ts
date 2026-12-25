@@ -10,8 +10,26 @@ const copy: [string, string][] = [
     'Select a service and tap the bell for updates. In Settings, enable AI for unclear text or bilingual voice for the cat. Each choice lasts until you reload. Voice requires Qianwen AI (Beijing).',
   ],
   [
-    '两项可单独连接。密钥只存在本机服务内存里，断开或停止服务后清除。请勿把密钥发到聊天中。',
-    'Connect either service. Keys entered here stay in the local server’s memory until you disconnect or stop it. Never paste a key into chat.',
+    '默认停止本机服务后清除密钥。可选择用当前 Windows 账户加密保存维州密钥。请勿把密钥发到聊天中。',
+    'Keys are cleared when the local server stops unless you choose to save your Victoria token. Never send keys in chat.',
+  ],
+  ['在此 Windows 账户上记住维州密钥', 'Remember on this Windows account'],
+  [
+    '已加密保存。断开连接将移除已保存的密钥。',
+    'Saved with Windows protection. Disconnect to remove the saved token.',
+  ],
+  ['仅本次运行有效。停止本机服务后请重新连接。', 'Session only. Reconnect after stopping Tripkeep.'],
+  [
+    '本次已连接，但未能保存密钥。下次启动需重新连接。',
+    'Connected for this session. Windows could not save the token.',
+  ],
+  [
+    '无法读取已保存的密钥。请使用原 Windows 账户或仅连接本次。',
+    'Cannot load the saved token. Use the original Windows account or connect for this session.',
+  ],
+  [
+    '未能移除已保存的密钥。请检查文件权限后重试。',
+    'Could not remove the saved token. Check file permissions and try Disconnect again.',
   ],
   [
     '这是套餐专用密钥。此处仅支持按量付费 API Key，切换地域不能解决。',

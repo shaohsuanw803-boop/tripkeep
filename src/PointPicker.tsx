@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { MapPin, X } from 'lucide-react'
 import type { Map as GLMap, MapMouseEvent } from 'maplibre-gl'
 import { inRegion } from './api.ts'
+import { pickVenue, showVenues, type Selection } from './mapVenues.ts'
+import { venueIcon, venueLabel } from './venueSymbols.ts'
+import { categories } from './venueData.ts'
 import { tr } from './language.ts'
 import type { Point } from './types.ts'
 
@@ -19,6 +22,10 @@ export function PointPicker({
   onPick: (point: Point, index?: number) => void
 }) {
   const [active, setActive] = useState(false)
+  const [selected, setSelected] = useState<Selection>()
+  const Icon = selected && venueIcon(selected.kind)
+  const place = selected?.point
+  useEffect(() => showVenues(map), [map])
   const trigger = useRef<HTMLButtonElement>(null)
   const [lon, lat] = center
   const valid = inRegion({ lon, lat })
@@ -26,19 +33,28 @@ export function PointPicker({
   const coordinates = lat.toFixed(5) + ', ' + lon.toFixed(5)
   function cancel() {
     setActive(false)
+    setSelected(undefined)
     trigger.current?.focus({ preventScroll: true })
   }
   useEffect(() => {
     const pick = (event: MapMouseEvent) => {
       if (event.originalEvent.defaultPrevented || event.originalEvent.detail > 1) return
-      map.jumpTo({ center: event.lngLat })
+      const hit = pickVenue(map, event.point)
+      map.jumpTo({ center: hit ? [hit.point.lon, hit.point.lat] : event.lngLat })
+      setSelected(hit)
       setActive(true)
     }
+    const release = () => setSelected(undefined)
+    map.on('dragstart', release)
     map.on('click', pick)
     return () => {
+      map.off('dragstart', release)
       map.off('click', pick)
     }
   }, [map])
+  useEffect(() => {
+    if (place && Math.abs(place.lat - lat) + Math.abs(place.lon - lon) > 0.00001) setSelected(undefined)
+  }, [place, lat, lon])
   useEffect(() => {
     if (!active) return
     const keys = (e: KeyboardEvent) => {
@@ -54,16 +70,23 @@ export function PointPicker({
     const { lng: lon, lat } = map.getCenter()
     if (!inRegion({ lon, lat })) return
     onPick(
-      { name: tr('Map pin', '地图选点'), detail: lat.toFixed(5) + ', ' + lon.toFixed(5), lat, lon },
+      place ?? {
+        name: tr('Map pin', '地图选点'),
+        detail: lat.toFixed(5) + ', ' + lon.toFixed(5),
+        lat,
+        lon,
+      },
       index,
     )
     setActive(false)
+    setSelected(undefined)
   }
   return (
     <>
       <button
         className="pinTrigger"
         aria-label={tr('Choose on map', '地图选点')}
+        title={tr('Choose on map', '地图选点')}
         hidden={active}
         type="button"
         onClick={() => {
@@ -81,15 +104,27 @@ export function PointPicker({
             <MapPin size={42} fill="currentColor" stroke="#fff" strokeWidth={1.65} />
           </span>
           <div
-            className="pinActions"
+            className={'pinActions' + (selected ? ' venueSelected' : '')}
             role="group"
             aria-label={tr('Choose a point on the map', '在地图上选点')}
           >
-            <div className="pinHint" role="status">
-              {valid
-                ? tr('Move the map or tap a spot', '拖动地图或轻点位置')
-                : tr('Choose a point in Greater Melbourne', '请选择墨尔本及周边地点')}
-            </div>
+            {selected && Icon && place ? (
+              <div className="venueDetails" role="status">
+                <span className={'instantIcon ' + categories[selected.kind][2]}>
+                  <Icon size={18} aria-hidden />
+                </span>
+                <div>
+                  <strong>{place.name}</strong>
+                  <small>{[venueLabel(selected.kind), place.detail].filter(Boolean).join(' · ')}</small>
+                </div>
+              </div>
+            ) : (
+              <div className="pinHint" role="status">
+                {valid
+                  ? tr('Move the map or tap a spot', '拖动地图或轻点位置')
+                  : tr('Choose a point in Greater Melbourne', '请选择墨尔本及周边地点')}
+              </div>
+            )}
             <div className="pinButtons">
               <button
                 className="cancelPin"

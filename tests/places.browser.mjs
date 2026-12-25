@@ -98,13 +98,12 @@ export async function checkPrivatePicks(browser, origin) {
     await label('Fixture Two').waitFor({ state: 'detached' })
     await checkPins('moving a favorite must not send the former pin to the map')
     assert.deepEqual(calls, [])
-    await click(p, '查询公交路线')
+    await click(p, '公交')
     await privateMarker.waitFor({ state: 'attached' })
     await click(p, '编辑起终点')
     await field(p, '起点').waitFor()
     await checkPins('back to the editor hides the private pin again')
     await click(p, '驾车')
-    await click(p, '查询驾车路线')
     // Even an empty road response can be followed by returning to the same editor.
     await p.locator('.roadProblem').waitFor()
     await click(p, '编辑起终点')
@@ -121,7 +120,10 @@ export async function checkPrivatePicks(browser, origin) {
     await checkPins('deleting a favorite must not reveal its pin', moved)
     await field(p, '起点').fill(old)
     await click(p, '查找起点')
+    // Confirming two fresh public coordinates opens the selected mode automatically.
+    await click(p, '编辑起终点')
     await privateMarker.waitFor({ state: 'attached' })
+    assert.equal(calls.length, 3)
     // A paired command opens the road preview in the same event as confirmation.
     // Remove both favorites before the editor remounts to test its draft alone.
     await click(p, '返回地图')
@@ -133,7 +135,7 @@ export async function checkPrivatePicks(browser, origin) {
     await click(p, '搜索目的地')
     await field(p, '终点').fill('从家开车去学校')
     await p.locator('.pairPreview').waitFor()
-    await click(p, '查询驾车路线')
+    await click(p, '驾车')
     await p.locator('.roadProblem').waitFor()
     await remove('家')
     await remove('学校')
@@ -143,7 +145,7 @@ export async function checkPrivatePicks(browser, origin) {
     assert.equal(await field(p, '起点').inputValue(), old)
     assert.equal(await field(p, '终点').inputValue(), moved)
     await p.waitForFunction(() => !document.querySelector('.map .startTag, .map .endTag'))
-    assert.equal(calls.length, 3)
+    assert.equal(calls.length, 4)
     assert.ok(calls.every((path) => path.endsWith('/plan')))
     console.log(
       'PASS private picks: swap, rename, move, edit, demo, delete, replacement and paired road preview',
@@ -274,10 +276,10 @@ export async function checkPlaces(browser, origin) {
     await nav()
     await p.reload()
     await search()
-    await pick('学校')
     await pick('家')
+    await tap('交换起终点')
     assert.equal(await field('起点').inputValue(), a.name)
-    assert.equal(await field('终点').inputValue(), b.name)
+    assert.equal(await field('终点').inputValue(), '')
     await field('终点').fill('从学校到家')
     await see('已有起点')
     assert.equal(await field('起点').inputValue(), a.name)
@@ -311,10 +313,8 @@ export async function checkPlaces(browser, origin) {
     assert.equal(await p.evaluate(() => window.gpsReads), 0)
     assert.equal(calls.length, 0)
     await p.waitForTimeout(350)
-    assert.ok(
-      await button('查询公交路线').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
-    )
-    await tap('查询公交路线')
+    assert.ok(await button('公交').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight))
+    await tap('公交')
     await p.locator('.routeRow').first().waitFor()
     assert.equal(calls.length, 1)
     assert.ok(calls[0].pathname.endsWith('/plan'))
@@ -365,7 +365,6 @@ export async function checkPlaces(browser, origin) {
     await tap('地图选择终点 The University of Melbourne')
     await field('起点').waitFor()
     await tap('地图选择起点 Southern Cross Station')
-    await tap('查询公交路线')
     await p.locator('.routeRow').first().waitFor()
     assert.equal(await p.locator('.routeRow').count(), 3)
     assert.equal(calls.length, 2, 'demo landmarks use only the bundled routes')

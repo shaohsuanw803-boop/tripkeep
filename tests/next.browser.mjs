@@ -536,7 +536,7 @@ async function checkTramTrial(browser, origin) {
   const { ctx, p, btn, requests, clean } = await prepare(browser, origin)
   try {
     await p.goto(origin + '/?view=tram')
-    const find = btn('查询电车路线')
+    const find = btn('公交')
     await find.waitFor()
     assert.match(
       await p.getByRole('textbox', { name: '起点', exact: true }).inputValue(),
@@ -563,7 +563,6 @@ async function checkTramTrial(browser, origin) {
     assert.equal(searches.length, 1)
     assert.equal(searches[0].get('transitModes'), 'TRAM')
     await btn('交换起终点').click()
-    await btn('查询公交路线').click()
     await p
       .getByText(/无法匹配，试试附近的站点/)
       .first()

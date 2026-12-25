@@ -295,6 +295,28 @@ export function Settings({
           )}
         </p>
         <p className="muted">
+          {tr('Shops and attractions from ', '商家与景点数据来源 ')}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+            © OpenStreetMap contributors
+          </a>
+          {' · '}
+          <a
+            href="https://download.geofabrik.de/australia-oceania/australia/victoria.html"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Geofabrik
+          </a>
+          {' · '}
+          <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">
+            ODbL 1.0
+          </a>
+          {tr(
+            '. Suggestions are local. Selecting both places sends their coordinates to Transitous for directions.',
+            '。本地生成地点建议。选好起终点后会向 Transitous 发送两地坐标来查询路线。',
+          )}
+        </p>
+        <p className="muted">
           {tr('Routes use', '在线查路使用')}{' '}
           <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer">
             Transitous · Transport Victoria
@@ -345,7 +367,7 @@ export function Settings({
           </a>
         )}
       </details>
-      <p className="appVersion">Tripkeep · 2.6.0</p>
+      <p className="appVersion">Tripkeep · 3.0.0</p>
     </>
   )
 }

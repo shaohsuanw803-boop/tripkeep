@@ -12,6 +12,7 @@ export async function checkLivePlanner(browser, origin) {
   const calls = [],
     errors = []
   let stale
+  const plans = []
   const place = (name, n) => ({
     type: 'ADDRESS',
     name,
@@ -34,6 +35,10 @@ export async function checkLivePlanner(browser, origin) {
       }
       if (term === 'Missing Court') return r.fulfill({ json: [] })
       return r.fulfill({ json: [place(term, term.startsWith('328') ? 1 : 2), place(term + ' East', 3)] })
+    }
+    if (url.hostname === 'api.transitous.org' && url.pathname === '/api/v6/plan') {
+      plans.push(url.searchParams.get('fromPlace'))
+      return r.fulfill({ status: 422, json: {} })
     }
     if (url.origin === origin || url.hostname === 'api.transitous.org') errors.push(url.pathname)
     return r.abort()
@@ -71,8 +76,12 @@ export async function checkLivePlanner(browser, origin) {
     await p.locator('.mapMatch').first().click()
     await p.getByText('Choose a destination', { exact: true }).waitFor()
     await p.locator('.planner .listItem').first().click()
-    await button('Find transit routes').waitFor()
+    await button('Retry').waitFor()
+    assert.equal(plans.length, 1)
     await button('Swap start and destination').click()
+    await button('Retry').waitFor()
+    assert.equal(plans.length, 2)
+    assert.notEqual(plans[0], plans[1])
     assert.equal(await input('Start').inputValue(), '180 St Kilda Road')
     await button('Clear start').click()
     await input('Start').fill('Market Street')

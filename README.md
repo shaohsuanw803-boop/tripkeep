@@ -1,16 +1,18 @@
 <p align="center"><img src="public/green-cat.svg" width="60" alt="Tripkeep’s apple cat"></p>
 
-# Tripkeep · Reopen the route you actually saw
+# Tripkeep 3.0 · Reopen the route you actually saw
 
 **A Melbourne journey planner that remembers your route before you start navigation.** Preview several trips, close the tab, then pick up where you left off. If you chose a specific train or tram, Tripkeep keeps its stops, times and transfer together. The cat can answer questions about that trip or help check another service at your stop.
 
-[Quick start](#quick-start) · [Voice measurements](#mixed-language-voice-check) · [How it works](#how-it-works) · [Tests](#verify-it-yourself) · [Data and licences](THIRD_PARTY.md)
+[Quick start](#quick-start) · [3.0 map and Tram 58 checks](docs/V30.md) · [Voice measurements](#mixed-language-voice-check) · [How it works](#how-it-works) · [Tests](#verify-it-yourself) · [Data and licences](THIRD_PARTY.md)
 
-| Choose a point on the map | Check the stop | Ask where to change |
+Tap a shop on the map or search for a beach, a café or a petrol station. Choose both places and the route opens automatically. Switch modes without re-entering either place.
+
+| Search for a beach | Choose a map label | Check Tram 58 |
 | --- | --- | --- |
-| ![Choose a starting point or destination on the Melbourne map](docs/v25/pin-start.png) | ![The cat identifies Stop 14 on Tram 16](docs/v25/new-off.png) | ![English transfer directions for the selected Chadstone trip](docs/v25/suburban-change.png) |
+| ![Local beach suggestions with distance from the map centre](docs/v30/beach.png) | ![Place card after tapping a map label](docs/v30/map-place.png) | ![Captured Tram 58 stop times on a selected service](docs/v30/tram58.png) |
 
-These map views and route answers come from the live planner in Tripkeep 2.5. The times belong to the captured searches. Check a new route before travelling.
+The [58,088 local places](THIRD_PARTY.md#shops-attractions-and-beaches) are a December 2026 snapshot of Melbourne and surrounding areas. Service times in the screenshots belong to the captured searches. Always check the current trip.
 
 ## Quick start
 
@@ -24,24 +26,28 @@ npm run preview
 
 Open the [planner](http://127.0.0.1:4188/?view=plan&lang=en) or the [map](http://127.0.0.1:4188/?view=map). If the Windows launcher reopened the app on port 4191, use [this planner link](http://127.0.0.1:4191/?view=plan&lang=en). **English (Australia)** is the default. Choose **Main menu → Settings & privacy → Language** for Simplified Chinese. This preference survives a reload in the same browser. You can also open a single view in [English](http://127.0.0.1:4188/?lang=en) or [Chinese](http://127.0.0.1:4188/?lang=zh).
 
-Saved places and recent trips belong to the browser profile, host and port used to create them. The Windows launcher can reopen an already running, matching upgrade preview on 4191 when the normal preview is unavailable. The demo has its own trip storage.
+Browser history and saved places belong to one browser profile, host and port. The Windows launcher reuses a matching preview. On installations that already use port 4191, the optional local marker `.tripkeep-4191.local` keeps that address after restarts. The demo has separate storage.
 
 ### Plan a real trip
 
-1. Open the [Melbourne planner](http://127.0.0.1:4188/?view=plan&lang=en). Type a street address, station, landmark or suburb in **From** and **To**. Saved places work in either field. You can also grant location access for your starting point.
-2. Choose **Find both places** for two new addresses. Pick each match from the numbered list or the map. If the name is missing or the wrong entrance comes up, use **Choose on map**, move the pin to the entrance and confirm the endpoint. Selecting a point never starts a trip.
-3. Choose **Transit**, **Drive** or **Walk** and confirm the first search. Once results are open, each mode uses the same two places with one tap. **Recent trips** saves a preview before navigation. **Resume trip** reopens your selected service and stops, even if you have moved.
+1. Open the [map](http://127.0.0.1:4188/?view=map&lang=en). Zoom in and click a shop or attraction, then choose **Set start** or **Set destination**. Or open **Where to?** and search in **Start** or **Destination**. You can also grant location access for your starting point.
+2. Choose a suggestion for each place. If you typed two new street addresses, **Find both places** looks them up so you can confirm the right matches. For an unlisted entrance, choose a blank point on the map and move the pin.
+3. The second selection opens directions in the current mode. Tap **Transit**, **Drive** or **Walk** to change modes. Typing, restoring a trip and opening a prefilled example leave the route unchanged until you make a choice. **Recent trips** saves a preview before navigation. **Resume trip** reopens the original stops, even after you move.
 4. Tap the cat and ask “How do I get from 328 Swanston Street to 180 St Kilda Road?” Check Melbourne VIC 3000 and Southbank VIC 3006 before requesting a route. On a selected transit trip, ask “How long does it take?”, “Where do I get off?” or “How many stops?” The app separates the planned stop count from progress it cannot verify.
 
 [Planner](docs/v25/new-planner.png) · [Address matches](docs/v25/new-found2.png) · [Transit results](docs/v25/suburban-routes.png) · [Boarding details](docs/v25/suburban-boarding.png) · [Walking](docs/v25/pin-walk.png) · [Driving](docs/v25/pin-drive.png) · [Desktop](docs/v25/new-desktop.png)
 
 Transitous supplies route options, timetables and stops. The separate Transport Victoria connection can add updates for a matched service. Address search, route planning and saved trips work without that token. The cat reads that itinerary locally in the selected app language. Optional cloud help can interpret a masked request. It cannot invent services or change the trip. A scheduled gap of an hour or more appears as time **between services**, including the transfer walk. This keeps very long overnight connections visible even if they arrive first.
 
-### Try the new search in 2.6
+### Try the 3.0 map
 
-Set **Start** to **University of Melbourne**. Type `dogland` in **Destination**. Pick **Docklands · VIC 3008** or press ↓ then Enter. The 2.6 km estimate is a straight line to the suburb centre. For a specific address, choose the online search or set a pin. Pick **Find transit routes** once, then switch to **Drive**, **Walk** and back to **Transit**. The original list is available again without another transit request while it remains in this comparison.
+- Type `beach` for ten coastal destinations and choose **Show on map**. Try `beach near me` to prioritise the closest ones. The heading shows the reference point used for distance.
+- Try `petrol`, `EV charging`, `coffee Carlton`, `Coles`, `7/11` or `加油站`. A branch shows its suburb or street address when available. Zoom in for smaller shops.
+- Choose the two places in either order. The second selection starts one route request. Editing the text leaves the route unchanged until you confirm a place.
 
-The list shows up to four matches. Exact public names and postcodes take priority over partial public matches. Nearby results come first within similar groups. Distances use the other endpoint when you have selected one. Otherwise they use an existing location fix or the map centre. The heading names the reference. Typing searches the local catalogue without prompting for location access or sending the fragment to a geocoder. Map tiles can still load for the visible area.
+Set **Start** to **University of Melbourne**. Type `dogland` in **Destination**. Pick **Docklands · VIC 3008** or press ↓ then Enter. The 2.6 km estimate is a straight line to the suburb centre. For a specific address, choose the online search or set a pin. Once transit results appear, switch to **Drive**, **Walk** and back to **Transit**. The original list is available again without another transit request while it remains in this comparison.
+
+The list shows up to ten category matches. For names it shows four to six suggestions. Exact public names and postcodes take priority over partial public matches. Nearby results come first within similar groups. Distances use the other endpoint when you have selected one. Otherwise they use an existing location fix or the map centre. The heading names the reference. Typing searches the local catalogue without prompting for location access or sending the fragment to a geocoder. Map tiles can still load for the visible area.
 
 On desktop, hover over another transit option or use Tab to preview it on the map. Click to choose the trip. Hover over the cat to see [one wink](docs/v26/wink.png). Reduced motion keeps the cat still.
 
@@ -88,9 +94,9 @@ For everyday use, save a landmark as **School** in **Saved places**. Try “Take
 
 Both AI switches start off and reset on reload. The default voice path uses on-device recognition. English requires an installed Australian English speech pack. In Chinese mode, an optional Mandarin model can load on demand. If a local recogniser is unavailable, you can type. The app does not automatically upload audio.
 
-Keys submitted through the [local setup page](server/connect.html) stay in the server process until disconnection or shutdown. The form clears the input on submission. A successful text verification checks a synthetic trip, while speech access is checked on the first voice request. Usage charges may apply. The speech option is specific to **Qianwen AI (Beijing)**. The separate Alibaba Cloud Model Studio, BigModel and Z.ai options provide text fallback only. Use the key’s issuing platform and region. Never commit a key or put it in a variable beginning with `VITE_`.
+Keys submitted through the [local setup page](server/connect.html) stay in the server process by default. To restore Victoria updates after restarting on Windows, tick **Remember on this Windows account** before verifying. A successful verification saves the token encrypted for the current Windows user. **Disconnect** removes that saved copy. AI keys remain session-only. The form clears the input on submission. A successful text verification checks a synthetic trip, while speech access is checked on the first voice request. Usage charges may apply. The speech option is specific to **Qianwen AI (Beijing)**. The separate Alibaba Cloud Model Studio, BigModel and Z.ai options provide text fallback only. Use the key’s issuing platform and region. Never commit a key or put it in a variable beginning with `VITE_`.
 
-With a public project contact configured, the [Swanston Street example](http://127.0.0.1:4188/?view=tram) preselects two public stops. Press **Find trams** to make the request. No personal location is needed.
+With a project contact configured, [Tram 58](http://127.0.0.1:4188/?view=tram58&lang=en) preselects Flagstaff Station and Melbourne Zoo. Tap **Transit**, pick a 58 towards West Coburg and tap the bell. No personal location is needed. Without the Victoria connection you can use **Refresh** for a manual check. If a future service has no reliable prediction yet, the app keeps the scheduled time.
 
 ## Mixed-language voice check
 
@@ -112,7 +118,9 @@ Open the [voice report](docs/v24/voice-check.html) locally for both passes, the 
 | --- | --- |
 | Hear about a changed departure | [Transport Victoria adapter](server/victoria.ts) decodes GTFS Realtime with official bindings. [Service-day checks](src/serviceIdentity.ts) and [alert receipts](src/useAlerts.ts) handle stale reports, minute-to-minute changes and corrections across tabs. |
 | Find any two endpoints | [The planner](src/Planner.tsx) pairs address matches with numbered map pins. The [map picker](src/PointPicker.tsx) accepts a coordinate even if the address is missing. [Browser tests](tests/livePlanner.browser.mjs) cover swapped places, cancelled searches and private labels. |
-| Show local suggestions while typing | [A search worker](src/placeSearch.worker.ts) uses [MiniSearch](src/placeCatalogue.ts) for prefix and typo matching. [Turf](src/searchOrigin.ts) measures straight-line distance. [Browser tests](tests/mapSearch.browser.mjs) verify keyboard control, delayed responses, endpoint reuse and request counts. |
+| Search while typing | [One worker](src/placeSearch.worker.ts) uses [MiniSearch](src/placeCatalogue.ts) for stops, [local businesses and attractions](src/venueIndex.ts). [Turf](src/searchOrigin.ts) measures straight-line distances. [Browser tests](tests/mapSearch.browser.mjs) verify keyboard control, category results, endpoint reuse and request counts. |
+| Pick places on the map | [MapLibre](src/mapVenues.ts) loads local points for the visible area. Clicking a rendered symbol opens [the place card](src/PointPicker.tsx). Blank space still supports a precise manual pin. |
+| Follow one service | [Transport Victoria](server/victoria.ts) matches the selected trip and stops. A [Tram 58 replay](tests/tram58.browser.mjs) checks delays, corrections and stale updates. [Windows storage](server/victoriaStore.ts) is optional. |
 | Ask for directions in English | [Request handling](src/routeRequest.ts) drafts reviewable fields. [Trip answers](src/tripAnswers.ts) use the selected schedule and verified updates. [Tests](tests/livePlanner.test.ts) cover ordinary English questions, bilingual commands and long transfers. |
 | Check the tram in front of you | [Stop checks](src/waiting.ts) require the original stop, mode and a later alighting stop. The [ride guide](src/RideBubble.tsx) distinguishes stop numbers, the headsign and the rider’s alighting stop. The [panel](src/WaitingPanel.tsx) rechecks the selected service before switching. [Browser fixtures](tests/next.browser.mjs) cover a newly skipped stop and backing out. |
 | Understand a mixed-language request | [Local-first interpreter](src/hybrid.ts) replaces recognised places with temporary IDs. An optional [loopback bridge](server/gateway.ts) accepts one narrow [intent schema](src/cloudContract.ts). No model can supply a route or departure time. |

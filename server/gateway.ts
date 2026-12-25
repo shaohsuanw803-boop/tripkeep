@@ -5,6 +5,7 @@ import { attachSpeech, type SpeechOptions } from './streaming.ts'
 import { infer } from './intent.ts'
 import { connectionPage, connectionMessage } from './connectLanguage.ts'
 import { newConnections } from './connections.ts'
+import type { VictoriaStore } from './victoriaStore.ts'
 import { readFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 
@@ -48,8 +49,9 @@ export function gateway(
   watch?: Watch,
   send: typeof fetch = fetch,
   speech?: SpeechOptions,
+  store?: VictoriaStore,
 ) {
-  const services = newConnections(env, watch, send)
+  const services = newConnections(env, watch, send, store)
   const stopSpeech = speech && attachSpeech(speech, loopback, () => services.config)
   const attempts: number[] = []
   let busy = false

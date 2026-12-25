@@ -23,7 +23,7 @@ export function TripStatus({ j, now, changes, refresh, busy, ended, canRecheck, 
   const checkedAt = checked.length ? Math.min(...checked.map((c) => c.checkedAt)) : undefined
   return (
     <div className="liveStatus">
-      <span>
+      <span role="status">
         {day(j.legs[0].start)} ·{' '}
         {ended
           ? tr('Original plan', '原计划')

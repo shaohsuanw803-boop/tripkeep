@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv, type ViteDevServer, type PreviewServer } from 'vite'
 import { gateway } from './server/gateway.ts'
+import { windowsVictoriaStore } from './server/victoriaStore.ts'
 import { createVictoria } from './server/victoria.ts'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -11,7 +12,13 @@ function localBridge(server: ViteDevServer | PreviewServer) {
   const key = env.TRIPKEEP_VIC_KEY?.trim()
   const watch = key && /^[!-~]{1,512}$/u.test(key) ? createVictoria(key) : undefined
   server.middlewares.use(
-    gateway(env, watch, fetch, server.httpServer ? { server: server.httpServer } : undefined),
+    gateway(
+      env,
+      watch,
+      fetch,
+      server.httpServer ? { server: server.httpServer } : undefined,
+      c.inlineConfig.envDir === false ? undefined : windowsVictoriaStore(c.root),
+    ),
   )
 }
 export default defineConfig({
@@ -41,7 +48,7 @@ export default defineConfig({
       workbox: {
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/api\/tripkeep\//],
-        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2,bin}'],
         // The speech runtime and Mandarin model are loaded on the first explicit voice gesture.
         globIgnores: [
           '**/node_modules/**/*',

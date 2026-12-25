@@ -4,7 +4,7 @@ import { lastWarning } from './observations.ts'
 import { locationLabel } from './places.ts'
 import { boardingCopy } from './boarding.ts'
 import { boardHint, pastDeparture } from './waiting.ts'
-import { lineLabel } from './live.ts'
+import { lineLabel, localHost } from './live.ts'
 import { useState } from 'react'
 import {
   ChevronDown,
@@ -202,7 +202,7 @@ export default function Itinerary({
               )}
               <p>{copy.detail}</p>
             </details>
-          ) : leg ? (
+          ) : leg && !(reminder && risk.level === 'unknown') ? (
             <p>{copy.stop ?? leg.from.name}</p>
           ) : null}
           {reminder && <p className="pastWarning">{reminder}</p>}
@@ -284,17 +284,20 @@ export default function Itinerary({
             }
           >
             {active ? <BellRing size={17} /> : <Bell size={17} />}
-            {active && <span>{tr('Alerts on', '已开提醒')}</span>}
+            {active && (
+              <span>{isDemo || monitor ? tr('Alerts on', '已开提醒') : tr('Following', '已关注')}</span>
+            )}
           </button>
         )}
       </div>
       {!overdue && revised && (
         <div className="revised" role="status">
-          {tr('Scheduled', '原定')} {overnight(j) ? tr('next day ', '次日 ') : ''}
+          {tr('Scheduled arrival', '原定')} {overnight(j) ? tr('next day ', '次日 ') : ''}
           {time(last.end)} {tr('', '到达')}
           <span>
-            {estimate > last.end ? tr('late by', '晚') : tr('early by', '早')}{' '}
-            {Math.ceil(Math.abs(estimate - last.end) / 60_000)} {tr('min', '分钟')}
+            {english ? '' : estimate > last.end ? '晚 ' : '早 '}
+            {Math.ceil(Math.abs(estimate - last.end) / 60_000)}{' '}
+            {tr(estimate > last.end ? 'min late' : 'min early', '分钟')}
           </span>
         </div>
       )}
@@ -422,16 +425,32 @@ export default function Itinerary({
       )}
       {active && (
         <div className="activeInfo">
-          <span>
-            {monitor
-              ? monitor
-              : isDemo
-                ? tr('Demo alerts while the app is open', '只在应用内提醒模拟变化')
-                : lookup === 'ready'
-                  ? tr('In-app alerts only · Refresh manually', '仅在应用内提醒，请手动刷新车况')
-                  : tr('Alerts while open', '只在应用内提醒')}{' '}
-            {tr('· No location needed', '· 无需定位')}
-          </span>
+          {!isDemo && !monitor && lookup === 'ready' ? (
+            <span>
+              {tr('Manual refresh only', '仅手动刷新')}
+              {localHost() && (
+                <>
+                  {' '}
+                  ·{' '}
+                  <a
+                    href={english ? '/api/tripkeep/connect#vic' : '/api/tripkeep/connect?lang=zh#vic'}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {tr('Connect Victoria', '连接维州车况')}
+                  </a>
+                </>
+              )}
+            </span>
+          ) : (
+            <span>
+              {monitor ??
+                (isDemo
+                  ? tr('Demo alerts while the app is open', '只在应用内提醒模拟变化')
+                  : tr('Updates paused', '车况更新暂停'))}{' '}
+              {tr('· No location needed', '· 无需定位')}
+            </span>
+          )}
           {ask && (
             <div className="optionalPace">
               <span>

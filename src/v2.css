@@ -66,6 +66,14 @@ summary:focus-visible {
 .searchWrap .tripAddress span {
   min-width: 0;
 }
+.searchWrap .tripAddress span:first-of-type {
+  flex-shrink: 0;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+}
+.routeRow .late.scheduleNote {
+  color: var(--muted);
+}
 .searchWrap .askThis {
   padding: 3px 8px 3px 5px;
   flex: none;

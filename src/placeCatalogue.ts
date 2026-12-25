@@ -1,9 +1,17 @@
 import MiniSearch from 'minisearch'
 import type { Point } from './types.ts'
+import type { VenueKind } from './venueData.ts'
 
 export type PlaceKind = 'area' | 'train' | 'tram' | 'bus'
 export type CatalogueRow = [string, number, number, PlaceKind, string?]
-export type MatchPlace = { point: Point; kind: PlaceKind; corrected: boolean }
+export type MatchPlace = {
+  point: Point
+  kind: PlaceKind | 'venue'
+  corrected: boolean
+  venue?: VenueKind
+  group?: boolean
+  exact?: boolean
+}
 type Document = { id: number; name: string; postcode?: string }
 const streetForms: Record<string, string> = {
   road: 'rd',
@@ -95,6 +103,11 @@ export function createCatalogue(rows: CatalogueRow[]) {
       matches.push({
         point: { name, lat, lon, detail: code ? 'VIC ' + code : undefined },
         kind,
+        // Match the sign in the entered order. The same intersection can
+        // have a different bus stop when the street names are reversed.
+        exact:
+          kind === 'tram' &&
+          words(name.replace(/\s*#[a-z]?\d+[a-z]?$/i, '')).join(' ') === parts.join(' '),
         corrected,
       })
       if (matches.length === 48) break

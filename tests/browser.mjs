@@ -1,3 +1,4 @@
+import { checkTram58 } from './tram58.browser.mjs'
 import { checkMapSearch } from './mapSearch.browser.mjs'
 import { checkLivePlanner } from './livePlanner.browser.mjs'
 import { checkEnglish, chineseBrowser } from './language.browser.mjs'
@@ -50,6 +51,7 @@ try {
   await checkEnglish(browser, origin)
   await checkLivePlanner(browser, origin)
   await checkMapSearch(browser, origin)
+  await checkTram58(browser, origin)
   const zh = chineseBrowser(browser)
   await checkV2(zh, origin)
   await checkPlatform(zh, origin)

@@ -78,28 +78,35 @@ const entryURL = new URL(window.location.href)
 const entry = entryURL.searchParams.get('view') ?? entryURL.hash.slice(1)
 const openSettings = entry === 'settings' && !demoMode
 const livePlanner = entry === 'plan' && !demoMode && !!contact
-const publicTram = entry === 'tram' && !demoMode && !!contact
+const tramExample = entry === 'tram' || entry === 'tram58'
+const publicTram = tramExample && !demoMode && !!contact
 const showMap =
   livePlanner ||
   entry === 'map' ||
-  entry === 'tram' ||
+  tramExample ||
   entry === 'menu' ||
   entry === 'history' ||
   openSettings
-// Two public Swanston St stops. A visitor still has to press Search. No location or cloud access.
+// Public examples stay local until a mode is chosen. No location or cloud access.
 function publicStopDraft(preference: Preference): Draft {
-  const points = [
-    {
-      name: tr('Melbourne Central · Stop 8', 'Melbourne Central · 8 号站牌'),
-      lat: -37.8098,
-      lon: 144.96388,
-    },
-    {
-      name: tr('Melbourne University · Stop 1', 'Melbourne University · 1 号站牌'),
-      lat: -37.79882,
-      lon: 144.96423,
-    },
-  ]
+  const points =
+    entry === 'tram58'
+      ? [
+          { name: 'Flagstaff Station/William St #7', lat: -37.81203, lon: 144.95651 },
+          { name: 'Melbourne Zoo/Royal Park #26', lat: -37.78243, lon: 144.94925 },
+        ]
+      : [
+          {
+            name: tr('Melbourne Central · Stop 8', 'Melbourne Central · 8 号站牌'),
+            lat: -37.8098,
+            lon: 144.96388,
+          },
+          {
+            name: tr('Melbourne University · Stop 1', 'Melbourne University · 1 号站牌'),
+            lat: -37.79882,
+            lon: 144.96423,
+          },
+        ]
   return {
     tramTrial: true,
     fields: points.map((p) => p.name),

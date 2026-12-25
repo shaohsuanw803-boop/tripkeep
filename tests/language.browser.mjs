@@ -106,12 +106,17 @@ export async function checkEnglish(browser, origin) {
     assert.ok((await p.locator('.placeCandidate').count()) >= 3)
     await open('I want to walk to Melbourne Central')
     await p.locator('.placeCandidate').first().click()
+    assert.deepEqual(calls, [], 'Voice and the first choice never request a plan')
+    const outbound0 = p.waitForRequest((r) => new URL(r.url()).pathname === '/api/v6/plan')
     await p.locator('.quickList .placeRow').filter({ hasText: 'School' }).first().click()
+    assert.equal(new URL((await outbound0).url()).searchParams.get('directModes'), 'WALK')
     await p.locator('.transportTabs [aria-pressed="true"]').waitFor()
     assert.equal((await p.locator('.transportTabs [aria-pressed="true"]').innerText()).trim(), 'Walk')
     await open('我想walk去Melbourne Central.')
     await p.locator('.placeCandidate').first().click()
+    const outbound1 = p.waitForRequest((r) => new URL(r.url()).pathname === '/api/v6/plan')
     await p.locator('.quickList .placeRow').filter({ hasText: 'School' }).first().click()
+    assert.equal(new URL((await outbound1).url()).searchParams.get('directModes'), 'WALK')
     await p.locator('.transportTabs [aria-pressed="true"]').waitFor()
     assert.equal((await p.locator('.transportTabs [aria-pressed="true"]').innerText()).trim(), 'Walk')
     await p.goto(origin + '/?demo=1')
@@ -179,7 +184,11 @@ export async function checkEnglish(browser, origin) {
     await change.click()
     await button('Original trip').click()
     await p.locator('.waitOpen').waitFor()
-    assert.deepEqual(calls, [])
+    assert.deepEqual(
+      calls,
+      ['/api/v6/plan', '/api/v6/plan'],
+      'Only the two confirmed School picks send coordinates',
+    )
     assert.deepEqual(errors, [])
     console.log(
       'PASS English: consent, language switching, favourites, mixed speech commands, campus choices, Q&A, direct option, same-stop alternative and return',

@@ -2,6 +2,7 @@ import { isProvider, isQwenProvider, type Provider } from '../src/cloudContract.
 import { providerIssue, retrySeconds } from './providerErrors.ts'
 import { cloudConfig, infer } from './intent.ts'
 import { createVictoria } from './victoria.ts'
+import type { VictoriaStore } from './victoriaStore.ts'
 import type { Change } from '../src/types.ts'
 
 type Watch = ((body: unknown, signal: AbortSignal) => Promise<Change[]>) &
@@ -11,6 +12,7 @@ type ErrorCode =
   | 'quota'
   | 'busy'
   | 'missing'
+  | 'storage'
   | 'locked'
   | 'unreachable'
   | 'response'
@@ -48,11 +50,26 @@ export function newConnections(
   env: Record<string, string | undefined>,
   initialWatch: Watch | undefined,
   send: typeof fetch,
+  store?: VictoriaStore,
 ) {
   const fixedModel = cloudConfig(env)
   const fixedWatch = initialWatch
   let config = fixedModel
   let watch = initialWatch
+  let remembered = false
+  let unreadable = false
+  if (store && !fixedWatch) {
+    try {
+      const saved = store.read()
+      if (saved) {
+        watch = createVictoria(saved, send)
+        remembered = true
+      }
+    } catch {
+      // A different Windows login or a damaged file must not block session use.
+      unreadable = true
+    }
+  }
   const busy = new Set<string>()
   const checks = new Map<Provider | 'victoria', number[]>()
   // Only the latest recognised status is kept for a short local support check.
@@ -71,6 +88,9 @@ export function newConnections(
     victoria: !!watch,
     fixedAI: !!fixedModel,
     fixedVictoria: !!fixedWatch,
+    ...(store && !fixedWatch
+      ? { canRememberVictoria: true, rememberedVictoria: remembered, unreadableVictoria: unreadable }
+      : {}),
   })
   return {
     get config() {
@@ -91,7 +111,16 @@ export function newConnections(
       )
         return problem(400, 'invalid')
       const connecting = action === 'connect'
-      if (Object.keys(input).length !== (connecting ? 3 : 2) || (!connecting && key !== undefined))
+      const remember = Object.hasOwn(input, 'remember')
+      if (
+        remember &&
+        (!vic || !connecting || !store || (input as Record<string, unknown>).remember !== true)
+      )
+        return problem(400, 'invalid')
+      if (
+        Object.keys(input).length !== (connecting ? (remember ? 4 : 3) : 2) ||
+        (!connecting && key !== undefined)
+      )
         return problem(400, 'invalid')
       if (
         connecting &&
@@ -114,8 +143,17 @@ export function newConnections(
       if (action !== 'check' && (vic ? fixedWatch : fixedModel)) return problem(409, 'locked')
       if (!connecting && (vic ? !watch : config?.provider !== service)) return problem(409, 'missing')
       if (action === 'disconnect') {
-        if (vic) watch = undefined
-        else {
+        if (vic) {
+          if (remembered) {
+            try {
+              store!.forget()
+              remembered = false
+            } catch {
+              return problem(500, 'storage')
+            }
+          }
+          watch = undefined
+        } else {
           config = undefined
           recent = undefined
         }
@@ -157,8 +195,23 @@ export function newConnections(
           if (!candidate?.probe) return problem(409, 'missing')
           const report = await candidate.probe(limit)
           limit.throwIfAborted()
-          if (connecting) watch = candidate
-          return { status: 200, body: { ...report, ms: Date.now() - start } }
+          if (connecting) {
+            watch = candidate
+            if (remember && store) {
+              try {
+                store.save(String(key))
+                remembered = true
+                unreadable = false
+              } catch {
+                // Verification succeeded. Never fall back to writing plaintext.
+                remembered = false
+              }
+            }
+          }
+          return {
+            status: 200,
+            body: { ...report, ms: Date.now() - start, ...(store ? { remembered } : {}) },
+          }
         }
         const candidate = connecting
           ? cloudConfig({ TRIPKEEP_AI_KEY: String(key), TRIPKEEP_AI_PROVIDER: service })

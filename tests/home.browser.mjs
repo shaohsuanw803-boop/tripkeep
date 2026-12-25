@@ -93,7 +93,8 @@ export async function checkHome(browser, origin) {
     await field('起点').waitFor()
     assert.equal(await field('起点').inputValue(), 'Southern Cross Station')
     assert.equal(await field('终点').inputValue(), 'The University of Melbourne')
-    await button('查询直达路线').waitFor()
+    await button('公交').waitFor()
+    await see('点公交只查直达。')
     assert.equal(await p.locator('.planner select,.planner .segmented').count(), 0)
   }
   try {
@@ -122,6 +123,8 @@ export async function checkHome(browser, origin) {
     await field('起点').waitFor()
     assert.equal(await field('终点').inputValue(), 'The University of Melbourne')
     await click('地图选择起点 Southern Cross Station')
+    await see('查询太频繁')
+    assert.deepEqual(requests.splice(0), ['/api/v6/plan'], 'the second map choice starts one plan')
     assert.equal(await p.locator('aside .segmented,aside select').count(), 0)
     await settings()
     await p.getByRole('combobox', { name: '路线排序' }).selectOption('direct')
@@ -148,6 +151,7 @@ export async function checkHome(browser, origin) {
     assert.deepEqual(requests, [], 'typing never triggers a provider call')
     await click('查找起点')
     await see('未找到匹配地点')
+    await click('清除终点')
     await field('起点').fill('100 High Street')
     await click('查找起点')
     await click(/100 High Street.*Northcote/)
@@ -155,15 +159,21 @@ export async function checkHome(browser, origin) {
     await field('终点').fill('100 High Street')
     await click('查找终点')
     await click(/100 High Street.*Kew/)
+    await see('查询太频繁')
     await click('交换起终点')
     assert.match(await p.locator('.endpoint').first().innerText(), /Kew.*3101/)
     assert.match(await p.locator('.endpoint').last().innerText(), /Northcote.*3070/)
-    await click('查询公交路线')
     await see('查询太频繁')
     assert.equal(await p.locator('.navHistory').count(), 0)
-    assert.deepEqual(requests, ['/api/v1/geocode', '/api/v1/geocode', '/api/v1/geocode', '/api/v6/plan'])
+    assert.deepEqual(requests, [
+      '/api/v1/geocode',
+      '/api/v1/geocode',
+      '/api/v1/geocode',
+      '/api/v6/plan',
+      '/api/v6/plan',
+    ])
     planFails = false
-    await click('查询公交路线')
+    await click('重试')
     await p.locator('.routeRow').first().waitFor()
     assert.match(await p.locator('.choiceList h3').innerText(), /Kew.*Northcote/)
     const completed = requests.length
@@ -196,6 +206,12 @@ export async function checkHome(browser, origin) {
     await p.locator('.tripCopy').filter({ hasText: '上次定位' }).waitFor()
     await click('关闭')
     const original = await p.locator('.journeyTimeline').textContent()
+    const beforeOffline = requests.length
+    assert.deepEqual(
+      requests.slice(completed),
+      ['/api/v6/plan', '/api/v6/plan'],
+      'one explicit replan and one route from current location',
+    )
     await ctx.setOffline(true)
     const next = await ctx.newPage()
     await next.goto(origin, { waitUntil: 'commit' })
@@ -211,7 +227,7 @@ export async function checkHome(browser, origin) {
     )
     assert.equal(
       requests.length,
-      7,
+      beforeOffline,
       'offline recovery and reopening never trigger route or geocode requests',
     )
     assert.deepEqual(errors, [])

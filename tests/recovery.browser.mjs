@@ -72,7 +72,6 @@ export async function checkRecovery(browser, origin) {
       await tap('搜索目的地')
       for (const name of ['The University of Melbourne', 'Southern Cross Station'])
         await tap(name, p.locator('.quickList'))
-      await tap('查询公交路线')
       await p.locator('.routeRow').first().waitFor()
     }
     const close = async () => {

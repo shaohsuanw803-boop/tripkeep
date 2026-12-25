@@ -25,9 +25,21 @@ export function useFeatures(wanted: boolean) {
         })
     }
     refresh()
+    // The connection form opens in its own tab. Its signal carries no key,
+    // request data or claimed connection state. Re-read the local service.
+    let channel: BroadcastChannel | undefined
+    try {
+      channel = new BroadcastChannel('tripkeep-service-change')
+      channel.onmessage = refresh
+    } catch {
+      /* Focus and resume still work in restricted web views. */
+    }
+    document.addEventListener('visibilitychange', refresh)
     window.addEventListener('focus', refresh)
     return () => {
       current?.abort()
+      channel?.close()
+      document.removeEventListener('visibilitychange', refresh)
       window.removeEventListener('focus', refresh)
     }
   }, [wanted])

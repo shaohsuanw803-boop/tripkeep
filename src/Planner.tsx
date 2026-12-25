@@ -1,3 +1,4 @@
+import { localOnlyTerm } from './venueData.ts'
 import { routeRequest } from './routeRequest.ts'
 import { PlaceHints, Distance, useSuggestions, type Hint } from './PlaceHints.tsx'
 import { originFor, relativeTo, type SearchOrigin } from './searchOrigin.ts'
@@ -163,7 +164,9 @@ export function Planner({
     return routeRequest(firstText, favorites)
   })
   const [mode, setMode] = useState<TravelMode>(spokenRoute?.mode ?? restore?.mode ?? 'transit')
-  const [modeOverride, setModeOverride] = useState<TravelMode>()
+  // Dispatch only after an explicit place selection has landed in the draft.
+  // Restored trips, typed commands and focus changes never start a request.
+  const routeAfterPick = useRef(false)
   const [pickedStart, setPickedStart] = useState<PlaceCandidate>()
   const [spokenFields, setSpokenFields] = useState([!!spokenRoute?.from, !!firstText])
   const [fields, setFields] = useState(() => {
@@ -185,11 +188,13 @@ export function Planner({
     [hits, setHits] = useState<Point[] | null>(null)
   // A favorite may move or disappear in another tab. Keep its privacy attached to
   // this selection. Only an explicit pick in this editor can supply a label.
-  const [picks, setPicks] = useState<{ private: boolean; favoriteId?: string }[]>(() =>
+  const [picks, setPicks] = useState<{ private: boolean; favoriteId?: string; review?: boolean }[]>(() =>
     points.map((point, i) => ({ private: !!point && !!restore?.privatePicks?.[i] })),
   )
-  function tag(index: number, favoriteId?: string) {
-    setPicks((old) => old.map((v, i) => (i === index ? { private: !!favoriteId, favoriteId } : v)))
+  function tag(index: number, favoriteId?: string, review = false) {
+    setPicks((old) =>
+      old.map((v, i) => (i === index ? { private: !!favoriteId, favoriteId, review } : v)),
+    )
   }
   const pendingMatches = useRef<
     { index: number; term: string; matches: Point[]; error?: string } | undefined
@@ -235,7 +240,7 @@ export function Planner({
     const region = block.current?.closest('.sheetBody, .plannerScroll')
     region?.scrollTo(0, 0)
   }, [showing, hits])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (home && mapPick && !showing) {
       const { point, index = focused } = mapPick
       const choice =
@@ -250,7 +255,7 @@ export function Planner({
     }
   }, [mapPick])
   useEffect(() => {
-    if (!home || !editSignal) return
+    if (!home || !editSignal || mapPick) return
     invalidate()
     setResults(null)
     setExtra(null)
@@ -258,6 +263,7 @@ export function Planner({
     return () => cancelAnimationFrame(id)
   }, [editSignal])
   function invalidate(keepSelection = false) {
+    routeAfterPick.current = false
     request.current?.abort()
     setInspectId(undefined)
     setInspected(undefined)
@@ -266,7 +272,6 @@ export function Planner({
     setHits(null)
     setError('')
     if (!keepSelection) {
-      setModeOverride(undefined)
       setPickedStart(undefined)
     }
   }
@@ -285,10 +290,12 @@ export function Planner({
     const selected = favorites.find((f) => f.id === id && samePoint(f.point, point))
     if (selected) onConfirmFavorite?.(selected)
   }
-  function select(i: number, p: Point, favoriteId?: string, recent = false) {
+  function select(i: number, p: Point, favoriteId?: string, recent = false, explicit = true) {
     invalidate()
+    // Pressing Enter on a private alias alone is a local preview, not permission to route it.
+    routeAfterPick.current = explicit && !picks[1 - i]?.review
     if (recent) setPicks((old) => old.map((v, n) => (n === i ? { private: true } : v)))
-    else tag(i, favoriteId)
+    else tag(i, favoriteId, !explicit)
     if (i === 1) confirmDestination(p, favoriteId)
     setSpokenFields((old) => old.map((wasSpoken, n) => (i === n ? false : wasSpoken)))
     setFields((old) => old.map((v, n) => (i === n ? p.name : v)))
@@ -305,6 +312,8 @@ export function Planner({
   }
   function swap() {
     invalidate()
+    // An unsubmitted private command stays local, even when its order changes.
+    routeAfterPick.current = !picks.some((p) => p.private)
     setPicks([...picks].reverse())
     setSpokenFields((old) => [...old].reverse())
     setFields([...fields].reverse())
@@ -446,13 +455,7 @@ export function Planner({
       ({ coords: c }) => {
         if (controller.signal.aborted) return
         const here = { name: '我的位置', lat: c.latitude, lon: c.longitude }
-        if (focused === 0 && points[1] && mode === 'transit') {
-          const dest = points[1]
-          tag(0)
-          setPoints([here, dest])
-          setFields([here.name, dest.name])
-          void query(undefined, undefined, false, [here, dest])
-        } else select(focused, here)
+        select(focused, here)
       },
       () => {
         if (!controller.signal.aborted) {
@@ -484,7 +487,9 @@ export function Planner({
     !!find &&
     !spokenFields[focused] &&
     unresolved === focused &&
-    (postcode || (shortcut.kind === 'address' && shortcut.term === raw.trim()))
+    (postcode ||
+      (shortcut.kind === 'help' && localOnlyTerm(raw)) ||
+      (shortcut.kind === 'address' && shortcut.term === raw.trim()))
   const origin = useMemo(
     () => originFor(points[1 - focused], focused, mapOrigin),
     [points, focused, mapOrigin],
@@ -565,6 +570,13 @@ export function Planner({
       matches: hits?.length ? hits : undefined,
     })
   }, [home, points, picks, focused, showing, shortcut, busy, favorites, onMapChange, hits])
+  useEffect(() => {
+    if (!routeAfterPick.current) return
+    routeAfterPick.current = false
+    if (showing || unavailable || !points[0] || !points[1] || points.some((p) => p?.name === '上次定位'))
+      return
+    directions(mode, [points[0], points[1]])
+  }, [points])
   const demo = results?.[0]?.journey.source === 'demo'
   const merged = results ? choicesWithEvidence(results, extra, history) : []
   const ranked = results
@@ -822,7 +834,7 @@ export function Planner({
   const savedPicks = suggestions(favorites, points[1 - focused])
   const pair = shortcut.kind === 'pair' ? shortcut : undefined
   const ready = unresolved < 0 || !!pair
-  const transport = modeOverride ?? pair?.mode ?? mode
+  const transport = pair?.mode ?? mode
   const direct = pair?.preference
     ? pair.preference.mode === 'direct'
     : pair?.direct || pref.mode === 'direct'
@@ -843,25 +855,24 @@ export function Planner({
       : undefined
   const items = hints.items
   const hasHints = items.length > 0
+  const localGroup = !otherTerm && items.some((item) => item.group)
+  const mapChoices = items.filter((item) => item.group && item.venue)
+  const exactHint = items.filter(
+    (h) =>
+      h.kind !== 'recent' &&
+      h.kind !== 'saved' &&
+      !h.corrected &&
+      h.title.toLowerCase() === raw.trim().toLowerCase(),
+  )
   function chooseHint(item: Hint) {
     select(focused, item.point, item.favoriteId, item.kind === 'recent')
     if (!fields[1 - focused]) input.current[1 - focused]?.focus({ preventScroll: true })
   }
   const findLabel = otherTerm
     ? tr('Find both places', '查找两个地点')
-    : ready
-      ? transport === 'car'
-        ? tr('Find a drive', '查询驾车路线')
-        : transport === 'walk'
-          ? tr('Find a walk', '查询步行路线')
-          : tramOnly
-            ? tr('Find trams', '查询电车路线')
-            : direct
-              ? tr('Find direct services', '查询直达路线')
-              : tr('Find transit routes', '查询公交路线')
-      : unresolved === 0
-        ? tr('Find starting point', '查找起点')
-        : tr('Find destination', '查找终点')
+    : unresolved === 0
+      ? tr('Find starting point', '查找起点')
+      : tr('Find destination', '查找终点')
   // “莫大” can also be a local abbreviation for Monash. Keep both campuses
   // behind one explicit choice and never redirect a user's matching favorite.
   const monashOption =
@@ -898,13 +909,13 @@ export function Planner({
     if (choice) setPref((old) => ({ ...old, ...choice }))
     else if (direct) setPref((old) => ({ ...old, mode: 'direct' }))
   }
-  function acceptPair(start: PlaceCandidate, end: PlaceCandidate): [Point, Point] {
+  function acceptPair(start: PlaceCandidate, end: PlaceCandidate, selected = transport): [Point, Point] {
     invalidate()
     const stops: [Point, Point] = [start.point, end.point]
     const tags = [start, end].map(({ favoriteId }) => ({ private: !!favoriteId, favoriteId }))
     const names = stops.map((p) => p.name)
     // Opening a road preview can unmount this editor before the draft effect runs.
-    if (draft && transport !== 'transit') {
+    if (draft && selected !== 'transit') {
       draft.current = {
         fields: names,
         points: stops,
@@ -912,7 +923,7 @@ export function Planner({
         focused,
         pref,
         saved,
-        mode: transport,
+        mode: selected,
       }
     }
     setPicks(tags)
@@ -932,8 +943,10 @@ export function Planner({
       return
     }
     applyOptions(shortcut.mode, shortcut.direct, shortcut.preference)
-    if (shortcut.start) acceptPair(shortcut.start, candidate)
-    else select(unresolved, candidate.point, candidate.favoriteId)
+    if (shortcut.start) {
+      acceptPair(shortcut.start, candidate)
+      routeAfterPick.current = true
+    } else select(unresolved, candidate.point, candidate.favoriteId)
   }
   function chooseMatch(point: Point) {
     const next = pendingMatches.current
@@ -944,19 +957,55 @@ export function Planner({
       setError(next.error ?? '')
     }
   }
+  function directions(
+    next: TravelMode,
+    stops: [Point, Point],
+    choice?: DirectionChoice,
+    onlyDirect = false,
+  ) {
+    const [a, b] = stops
+    if (samePoint(a, b))
+      return setError(tr('Choose two places farther apart.', '起点和终点太近，请选择不同地点'))
+    const requested = { ...pref, ...choice }
+    if (onlyDirect && !choice) requested.mode = 'direct'
+    setMode(next)
+    setPref(requested)
+    if (next !== 'transit') return onRoad(a, b, next)
+    void query(undefined, requested.mode === 'direct', false, stops, requested)
+  }
+  function changeTransport(next: TravelMode) {
+    if (busy && (next === mode || !ready)) return
+    invalidate(true)
+    setMode(next)
+    if (unavailable || !ready) return
+    const [a, b] = pair ? acceptPair(pair.origin, pair.destination, next) : points
+    if (a && b) directions(next, [a, b], pair?.preference, !!pair?.direct)
+  }
   function submit(confirmed = false) {
     if (busy) return
+    // Enter accepts a unique literal place. A category opens the same public
+    // candidates on the map without a second geocoder or location request.
+    if (!confirmed && !otherTerm && exactHint.length === 1) return chooseHint(exactHint[0])
+    if (localGroup) {
+      invalidate()
+      setHits(mapChoices.map((h) => h.point))
+      return
+    }
     if (shortcut.kind === 'point') {
-      if (confirmed) select(unresolved, shortcut.point)
+      // Keep typed coordinates paired with a private saved point local until a mode tap.
+      if (confirmed) select(unresolved, shortcut.point, undefined, false, !picks[1 - unresolved].private)
       return
     }
     if (shortcut.kind === 'resume') {
+      // A resume opens the stored preview without a new request.
       if (onResume) onResume(raw)
       else setError(tr('No route to resume yet.', '还没有可恢复的路线。'))
       return
     }
     if (shortcut.kind === 'unbound') return onManagePlaces?.(shortcut.label)
-    if (shortcut.kind === 'place') return select(unresolved, shortcut.place.point, shortcut.place.id)
+    if (shortcut.kind === 'place')
+      return select(unresolved, shortcut.place.point, shortcut.place.id, false, confirmed)
+    if (!confirmed && unresolved < 0 && !pair) return changeTransport(mode)
     // A rider can submit an explicitly typed, single public address using
     // the search key. Keep voice, compound commands and pairs behind review.
     if (!confirmed) {
@@ -969,21 +1018,18 @@ export function Planner({
         raw.trim() !== shortcut.term ||
         hits?.length
       ) {
-        block.current?.querySelector<HTMLButtonElement>('form .primary.wide')?.focus()
+        block.current
+          ?.querySelector<HTMLButtonElement>(
+            'form .primary.wide, form .transportTabs [aria-pressed="true"]',
+          )
+          ?.focus()
         return
       }
     }
     if (unavailable) return
     if (shortcut.kind === 'address')
       return void query({ index: unresolved, term: shortcut.term, other: otherTerm })
-    if (!ready) return
-    const [a, b] = pair ? acceptPair(pair.origin, pair.destination) : points
-    if (!a || !b) return
-    if (samePoint(a, b))
-      return setError(tr('Choose two places farther apart.', '起点和终点太近，请选择不同地点'))
-    applyOptions(transport, pair?.direct, pair?.preference)
-    if (transport !== 'transit') return onRoad(a, b, transport)
-    void query(undefined, direct, false, [a, b], { ...pref, ...pair?.preference })
+    if (ready) changeTransport(transport)
   }
   const needsLocation = points.some((p) => p?.name === '上次定位')
   return (
@@ -1102,7 +1148,7 @@ export function Planner({
               </div>
             ),
           )}
-          {hasSelection && fields.every(Boolean) && (
+          {hasSelection && (points.some(Boolean) || fields.every(Boolean)) && (
             <button
               type="button"
               className="swap"
@@ -1114,7 +1160,13 @@ export function Planner({
           )}
         </div>
         {hasHints && (
-          <PlaceHints items={items} active={hints.active} origin={origin} select={chooseHint} />
+          <PlaceHints
+            items={items}
+            active={hints.active}
+            origin={origin}
+            select={chooseHint}
+            showGroup={localGroup ? () => submit(true) : undefined}
+          />
         )}
         {needsLocation && !hasHints && (
           <p className="oldLocation">
@@ -1125,7 +1177,11 @@ export function Planner({
           </p>
         )}
         {!hits?.length && !busy && shortcut.kind === 'place' && (
-          <button className="listItem placeRow matchedPlace placeCandidate" type="submit">
+          <button
+            className="listItem placeRow matchedPlace placeCandidate"
+            type="button"
+            onClick={() => submit(true)}
+          >
             <PlaceIcon label={shortcut.place.label} />
             <span>
               {savedLabel(shortcut.place.label)}
@@ -1250,7 +1306,7 @@ export function Planner({
               {tr('.', '」。')}
             </p>
           ))}
-        {shortcut.kind === 'help' && !hasHints && (
+        {shortcut.kind === 'help' && !hasHints && !hits?.length && (
           <p className="disclosure" role="status">
             {shortcut.message}
           </p>
@@ -1272,16 +1328,28 @@ export function Planner({
               </button>
             </div>
           )}
-        {ready && (
-          <TransportTabs
-            mode={transport}
-            onMode={(next) => {
-              invalidate(true)
-              setMode(next)
-              if (pair) setModeOverride(next)
-            }}
-          />
+        {!destinationFirst && (ready || (!find && !hits?.length && !busy)) && (
+          <TransportTabs mode={transport} onMode={changeTransport} />
         )}
+        {ready && busy && (
+          <p className="roadPending" role="status">
+            <LoaderCircle size={17} className="spin" aria-hidden />
+            {tr('Finding transit routes…', '正在查询公交路线…')}
+          </p>
+        )}
+        {ready &&
+          !busy &&
+          !unavailable &&
+          !changing &&
+          (!error || (direct && transport === 'transit')) && (
+            <p className="modeNote">
+              {tramOnly
+                ? tr('Choose Transit for trams only.', '点公交只查电车。')
+                : direct && transport === 'transit'
+                  ? tr('Choose Transit for direct services.', '点公交只查直达。')
+                  : tr('Choose a travel mode for directions.', '选择出行方式查看路线。')}
+            </p>
+          )}
         {!hits?.length &&
           !unavailable &&
           !demoMode &&
@@ -1299,9 +1367,10 @@ export function Planner({
               {tr('”', '」')}
             </p>
           )}
-        {!hits?.length &&
-          (shortcut.kind === 'point' ||
-            (!unavailable && (ready || shortcut.kind === 'address' || busy))) && (
+        {!ready &&
+          !localGroup &&
+          !hits?.length &&
+          (shortcut.kind === 'point' || (!unavailable && (shortcut.kind === 'address' || busy))) && (
             <button
               type="button"
               aria-label={hasHints ? findLabel : undefined}
@@ -1325,9 +1394,18 @@ export function Planner({
           )}
       </form>
       {error && (
-        <p role="alert" className="notice">
+        <div role="alert" className="notice">
           {error}
-        </p>
+          {ready && !unavailable && (
+            <button
+              type="button"
+              className="link retryDirections"
+              onClick={() => changeTransport(transport)}
+            >
+              {tr('Retry', '重试')}
+            </button>
+          )}
+        </div>
       )}
       {hits?.length ? (
         <>
