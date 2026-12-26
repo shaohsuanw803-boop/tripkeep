@@ -1,12 +1,10 @@
 import { isProvider, isQwenProvider, type Provider } from '../src/cloudContract.ts'
 import { providerIssue, retrySeconds } from './providerErrors.ts'
 import { cloudConfig, infer } from './intent.ts'
-import { createVictoria } from './victoria.ts'
+import { createVictoria, type VictoriaWatch } from './victoria.ts'
 import { victoriaSession, type VictoriaSaveIssue, type VictoriaStore } from './victoriaStore.ts'
-import type { Change } from '../src/types.ts'
 
-type Watch = ((body: unknown, signal: AbortSignal) => Promise<Change[]>) &
-  Partial<Pick<ReturnType<typeof createVictoria>, 'probe'>>
+type Watch = VictoriaWatch & Partial<Pick<ReturnType<typeof createVictoria>, 'probe'>>
 type ErrorCode =
   | 'denied'
   | 'quota'

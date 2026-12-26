@@ -83,15 +83,18 @@ export function useRealtime(
         } else show('unavailable')
         return
       }
+      let delay = 60_000
       try {
-        const latest = await readVictoria(j, body, signal)
+        const latest = await readVictoria(j, body, signal, (ms) => {
+          delay = ms
+        })
         if (signal.aborted || document.hidden) return
         if (latest.length && (await saveBroadcast(j.id, latest, signal))) await sync(true)
         show(latest.some((c) => c.status !== 'unknown') ? 'ok' : 'noForecast')
       } catch {
         show('paused')
       }
-      if (!signal.aborted) timer = window.setTimeout(poll, 60_000)
+      if (!signal.aborted) timer = window.setTimeout(poll, delay)
     }
     show('loading')
     void poll()

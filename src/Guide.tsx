@@ -331,7 +331,7 @@ export function MiniIsland({
       <div className="islandBody">
         <img
           className="islandCat"
-          src="/green-cat.svg"
+          src="./green-cat.svg"
           width="46"
           height="46"
           alt=""

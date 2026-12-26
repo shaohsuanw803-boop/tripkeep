@@ -190,9 +190,22 @@ function observation(ride: Ride, msg: G.FeedMessage, now: number): Change | unde
   return readStops(ride, item.stopTimeUpdate ?? [], checkedAt)
 }
 
-function unavailable() {
-  return new Error('实时车况暂时不可用')
+export class VictoriaUnavailable extends Error {
+  readonly retryAfter?: number
+  constructor(retryAfter?: number) {
+    super('实时车况暂时不可用')
+    this.retryAfter = retryAfter
+  }
 }
+function unavailable() {
+  return new VictoriaUnavailable()
+}
+
+export type VictoriaWatch = (
+  body: unknown,
+  signal: AbortSignal,
+  onPollAfter?: (seconds: number) => void,
+) => Promise<Change[]>
 
 async function decode(response: Response, signal: AbortSignal) {
   const reader = response.body?.getReader()
@@ -290,14 +303,20 @@ export function createVictoria(key: string, send: typeof fetch = fetch, clock: (
       if (--entry.readers === 0 && entry.pending) entry.controller.abort()
     }
   }
-  const watch = async (body: unknown, signal: AbortSignal): Promise<Change[]> => {
+  const watch: VictoriaWatch = async (body, signal, onPollAfter) => {
     signal.throwIfAborted()
     const rides = batch(body)
     const sources = [...new Set(rides.map((r) => r.feed))]
     const results = await Promise.allSettled(sources.map((feed) => read(feed, signal)))
     signal.throwIfAborted()
-    if (results.length && results.every((row) => row.status === 'rejected')) throw unavailable()
+    if (!sources.length) return []
     const now = clock()
+    // Returning to an existing snapshot must not restart its one-minute window.
+    // The earliest eligible mode can refresh while the others keep their own limits.
+    const next = Math.min(...sources.map((feed) => cache.get(feed)!.next))
+    const seconds = Math.max(1, Math.ceil((next - now) / 1000))
+    if (results.every((row) => row.status === 'rejected')) throw new VictoriaUnavailable(seconds)
+    onPollAfter?.(seconds)
     const changes: Change[] = []
     for (const ride of rides) {
       const result = results[sources.indexOf(ride.feed)]

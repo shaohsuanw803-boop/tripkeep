@@ -185,7 +185,7 @@ function Sheet({
       <div className="sheetInner">
         <div className="dialogTitle">
           <h2 id="dialogTitle">
-            {page === 'menu' && <img src="/green-cat.svg" alt="" width="30" height="30" />}
+            {page === 'menu' && <img src="./green-cat.svg" alt="" width="30" height="30" />}
             {titles[page]}
             {page === 'menu' && <small>Melbourne</small>}
           </h2>
@@ -1073,7 +1073,7 @@ function App({
             )}
             {landing && (
               <div className="mapSignature">
-                <img src="/mark.svg" width="21" height="21" alt="" />
+                <img src="./mark.svg" width="21" height="21" alt="" />
                 Tripkeep
               </div>
             )}

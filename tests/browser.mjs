@@ -7,6 +7,8 @@ import { checkPlacePages } from './placePage.browser.mjs'
 import { checkLivePlanner } from './livePlanner.browser.mjs'
 import { checkEnglish, chineseBrowser } from './language.browser.mjs'
 import { checkConnections } from './connect.browser.mjs'
+import { checkSubpath } from './subpath.browser.mjs'
+import { checkResumeFeed } from './resumeFeed.browser.mjs'
 import { checkRecovery } from './recovery.browser.mjs'
 import { checkPlatform } from './platform.browser.mjs'
 import { checkNext } from './next.browser.mjs'
@@ -59,6 +61,8 @@ try {
   await checkMapSearch(browser, origin)
   await checkPlacePages(browser, origin)
   await checkPlaceCache(browser, origin)
+  await checkResumeFeed(browser, config)
+  await checkSubpath(browser, config)
   await checkTram58(browser, origin)
   await checkConfirmed58(browser, origin)
   const zh = chineseBrowser(browser)

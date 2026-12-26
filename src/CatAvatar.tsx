@@ -5,7 +5,7 @@ import './cat-avatar.css'
 export function CatAvatar({ size, className }: { size: number; className?: string }) {
   return (
     <span className="catAvatar" aria-hidden="true">
-      <img className={className} width={size} height={size} src="/green-cat.svg" alt="" />
+      <img className={className} width={size} height={size} src="./green-cat.svg" alt="" />
       <svg className="catLid" viewBox="0 0 96 96" focusable="false">
         <ellipse cx="32" cy="55" rx="10" ry="11" fill="#101412" />
         <path

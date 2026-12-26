@@ -114,6 +114,39 @@ export async function checkDiscovery(browser, origin) {
     await send('take me to 241 Flinders Street')
     await p.locator('.miniIsland .catPick').filter({ hasText: 'Check address' }).waitFor()
     assert.equal(await dest.count(), 0)
+    // Twelve typed cases in three languages. Each follow-up has the same starting card.
+    const notice = p.locator('.miniIsland .guideNotice')
+    const cases = [
+      [
+        'Which beach should I visit?',
+        'A quieter one?',
+        'No more beach recommendations, please',
+        'Take me there',
+      ],
+      ['墨尔本哪个海滩最受欢迎？', '有安静点的吗', '别再推荐海滩了', '带我去那里'],
+      ['推荐墨尔本最好的 beach', '有安静一点的 beach 吗', '别再推荐 beach 了', '就去这个 beach'],
+    ]
+    for (const [ask, refine, stop, choose] of cases) {
+      await p.goto(url)
+      await send(ask, 'St Kilda Beach')
+      assert.equal(await dest.count(), 0)
+      await send(refine, 'Sandridge Beach')
+      assert.equal(await dest.count(), 0)
+      await send(stop)
+      await notice.filter({ hasText: 'Suggestions stopped' }).waitFor()
+      assert.equal(await title.count(), 0)
+      await send('Take me there')
+      await notice.filter({ hasText: 'Which place do you mean?' }).waitFor()
+      assert.equal(await dest.count(), 0)
+      await send('What is the best quiet beach?', 'Sandridge Beach')
+      await send(choose)
+      await p.locator('input[aria-label="Start"]:focus').waitFor()
+      assert.equal(await dest.inputValue(), 'Sandridge Beach')
+      assert.equal(await start.inputValue(), '')
+    }
+    assert.deepEqual(calls, [])
+    console.log('PASS Cat: 12/12 ask, refine, stop, choose turns and all 3 stale-reference controls')
+    await p.goto(url)
     await send('a quiet beach', 'Sandridge Beach')
     await send('take me there')
     await p.locator('input[aria-label="Start"]:focus').waitFor()
@@ -132,6 +165,14 @@ export async function checkDiscovery(browser, origin) {
     await send('the most popular beach in Melbourne', 'St Kilda Beach')
     assert.equal(await start.inputValue(), 'Queen Victoria Market')
     assert.equal(await dest.inputValue(), '24 Flinders Street')
+    await send('recommend a café', 'Seven Seeds')
+    await send('就去这个 beach')
+    await notice.filter({ hasText: 'Which place do you mean?' }).waitFor()
+    assert.equal(await dest.inputValue(), '24 Flinders Street')
+    await send('a quiet beach', 'Sandridge Beach')
+    await send('No more beach recommendations, please')
+    await notice.filter({ hasText: 'Suggestions stopped' }).waitFor()
+    assert.equal(await start.inputValue(), 'Queen Victoria Market')
     await send('a beach for photos', 'Dendy Street Beach')
     assert.equal(await dest.inputValue(), '24 Flinders Street')
     assert.equal(await p.evaluate(() => window.geoCalls), 0)
@@ -159,6 +200,14 @@ export async function checkDiscovery(browser, origin) {
     await trip.fill('Recommend a good beach')
     await trip.press('Enter')
     await title.filter({ hasText: 'St Kilda Beach' }).waitFor()
+    const original = await p.locator('.journeyTimeline').textContent()
+    await trip.fill('No more beach recommendations, please')
+    await trip.press('Enter')
+    await notice.filter({ hasText: 'Suggestions stopped' }).waitFor()
+    await trip.fill('就去这个 beach')
+    await trip.press('Enter')
+    await notice.filter({ hasText: 'Which place do you mean?' }).waitFor()
+    assert.equal(await p.locator('.journeyTimeline').textContent(), original)
     await trip.fill('Where do I change?')
     await trip.press('Enter')
     await p.locator('.answerCard h3').filter({ hasText: 'Melbourne Central Station' }).waitFor()

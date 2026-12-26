@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Change } from '../src/types.ts'
+import { VictoriaUnavailable, type VictoriaWatch } from './victoria.ts'
 import { featuresPath, updatesPath, cloudPath, safePhrase } from '../src/cloudContract.ts'
 import { attachSpeech, type SpeechOptions } from './streaming.ts'
 import { infer } from './intent.ts'
@@ -9,7 +9,6 @@ import type { VictoriaStore } from './victoriaStore.ts'
 import { readFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 
-type Watch = (body: unknown, signal: AbortSignal) => Promise<Change[]>
 const prefix = '/api/tripkeep/'
 function loopback(request: IncomingMessage) {
   const host = request.headers.host
@@ -46,7 +45,7 @@ async function readSmallJSON(req: IncomingMessage) {
 // This is deliberately not a public API or a generic model proxy.
 export function gateway(
   env: Record<string, string | undefined>,
-  watch?: Watch,
+  watch?: VictoriaWatch,
   send: typeof fetch = fetch,
   speech?: SpeechOptions,
   store?: VictoriaStore,
@@ -133,7 +132,9 @@ export function gateway(
       }
       if (path === updatesPath) {
         if (!services.watch) return respond(503)
-        const observations = await services.watch(body, controller.signal)
+        const observations = await services.watch(body, controller.signal, (seconds) => {
+          if (!res.destroyed) res.setHeader('X-Tripkeep-Poll-After', String(seconds))
+        })
         return respond(200, observations)
       }
       const config = services.config
@@ -162,7 +163,14 @@ export function gateway(
       } finally {
         busy = false
       }
-    } catch {
+    } catch (error) {
+      if (
+        path === updatesPath &&
+        !res.destroyed &&
+        error instanceof VictoriaUnavailable &&
+        error.retryAfter
+      )
+        res.setHeader('Retry-After', String(error.retryAfter))
       return respond(503)
     }
   }

@@ -32,17 +32,15 @@ export default defineConfig({
         name: 'Tripkeep · Melbourne travel',
         short_name: 'Tripkeep',
         lang: 'en-AU',
-        id: '/',
-        start_url: '/',
-        scope: '/',
+        // The plugin derives start_url and scope from Vite's base. The app ID defaults to start_url.
         display: 'standalone',
         description: 'Keep your Melbourne transit trips, walks and drives.',
         theme_color: '#17251c',
         background_color: '#f3f7f1',
         icons: [
-          { src: '/cat-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/cat-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/cat-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'cat-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'cat-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'cat-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
@@ -63,7 +61,9 @@ export default defineConfig({
           // Fetch only the pictured places the rider opens.
           {
             urlPattern: ({ url, sameOrigin }) =>
-              sameOrigin && /^\/assets\/[\w-]+\.jpg$/.test(url.pathname),
+              sameOrigin &&
+              new URL('.', url).href === new URL('assets/', self.location.href).href &&
+              /\/assets\/[\w-]+\.jpg$/.test(url.pathname),
             handler: 'CacheFirst',
             options: {
               cacheName: 'tripkeep-place-photos-v1',
@@ -74,7 +74,9 @@ export default defineConfig({
           // Old hashes are bounded, weather and connection endpoints are excluded.
           {
             urlPattern: ({ url, sameOrigin }) =>
-              sameOrigin && /^\/assets\/melbourne-details-[\w-]+\.bin$/.test(url.pathname),
+              sameOrigin &&
+              new URL('.', url).href === new URL('assets/', self.location.href).href &&
+              /\/assets\/melbourne-details-[\w-]+\.bin$/.test(url.pathname),
             handler: 'CacheFirst',
             options: {
               cacheName: 'tripkeep-place-contacts-v1',
@@ -83,7 +85,9 @@ export default defineConfig({
           },
           {
             urlPattern: ({ url, sameOrigin }) =>
-              sameOrigin && /^\/assets\/(?:voice-model|localSpeech|vosk)-[^/]+\.js$/.test(url.pathname),
+              sameOrigin &&
+              new URL('.', url).href === new URL('assets/', self.location.href).href &&
+              /\/assets\/(?:voice-model|localSpeech|vosk)-[^/]+\.js$/.test(url.pathname),
             handler: 'CacheFirst',
             options: { cacheName: 'tripkeep-voice-runtime-v2', expiration: { maxEntries: 4 } },
           },

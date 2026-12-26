@@ -8,7 +8,7 @@ import type { VoiceOptions } from './speech.ts'
 const capture = (file: string) =>
   createCapture({
     ...microphone(),
-    model: () => new Model(new URL('/voice/' + file, location.origin).href, -1),
+    model: () => new Model(new URL('./voice/' + file, location.href).href, -1),
   })
 const mandarin = capture('zh-0.22.tar.gz')
 const english = capture('en-0.15.tar.gz')

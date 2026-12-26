@@ -19,7 +19,7 @@ export type IdeaQuery = {
 }
 type Intent =
   | { type: 'ideas'; query: IdeaQuery; display: string }
-  | { type: 'next' | 'choose' | 'clarify' | 'unsupported' }
+  | { type: 'next' | 'choose' | 'stop' | 'clarifyPlace' | 'clarify' | 'unsupported' }
 
 const beachThemes = {
   quiet: [/quiet(?:er|est)?|peaceful|less (?:busy|crowded)|secluded|安静|人少|清静/u, 'Sandridge Beach'],
@@ -110,13 +110,36 @@ function areaOf(text: string) {
   return area
 }
 
+// Consume refusals here so the map cannot treat the sentence as an address.
+// "No transfers" is a travel preference, not a request to end suggestions.
+const stopIdeas =
+  /^(?:please )?(?:(?:no more|stop|don t|dont|do not|cancel|end)\b.*\b(?:recommend(?:ations?|ing)?|suggest(?:ions?|ing)?)\b|(?:请)?(?:不要|别|不用|停止|取消|不想)(?:再|继续)?(?:给我|帮我)?推荐)/u
+
+function placeReply(text: string, previous?: IdeaQuery): Intent | undefined {
+  const phrase = text.replace(/^please | please$|吧$/gu, '').trim()
+  const reference = phrase.match(
+    /^(?:(?:take me|go|navigate|let s go) to (?:this|that)\b|(?:就)?(?:带我去|导航到|去)[这那][个家片座])\s*(.*)$/u,
+  )
+  if (reference) {
+    const noun = reference[1]
+    if (!noun || noun === 'one') return { type: previous ? 'choose' : 'clarifyPlace' }
+    const kind = words.get(noun)
+    if (kind) return { type: previous?.kind === kind ? 'choose' : 'clarifyPlace' }
+  }
+  if (
+    /^(?:take me there|go there|let s go there|(?:就)?(?:带我去|导航到|去)[这那][里儿])$/u.test(phrase)
+  )
+    return { type: previous ? 'choose' : 'clarifyPlace' }
+  if (previous && phrase === 'directions') return { type: 'choose' }
+}
+
 export function discoveryIntent(
   raw: string,
   pins: Favorite[],
   previous?: IdeaQuery,
 ): Intent | undefined {
   const clean = raw.trim()
-  if (!clean || clean.length > 240 || blocksTripAction(clean)) return
+  if (!clean || clean.length > 240) return
   const dest = englishTravel(clean, pins).replace(
     /^(?:(?:go|drive|walk|take me|navigate) to |(?:我想|我要|带我)?去\s*)/iu,
     '',
@@ -126,10 +149,18 @@ export function discoveryIntent(
   if (guideTerms.has(dest.toLowerCase())) return
   const text0 = normalise(clean)
   if (
+    stopIdeas.test(text0) ||
+    (previous && /^(?:stop|no more|no thanks|不用了|别再推荐了)$/u.test(text0))
+  )
+    return { type: 'stop' }
+  if (
+    blocksTripAction(clean) ||
     travelQuestion.test(text0) ||
     /\b(?:don t|do not|never|cancel|not)\b|别推荐|不要|不想|取消/u.test(text0)
   )
     return
+  const reply = placeReply(text0, previous)
+  if (reply) return reply
   if (previous) {
     if (
       /^(?:(?:show me |suggest |give me )?(?:another(?: one| option)?|something else|next(?: one)?|one more|other options?)(?: please)?|换一个|换个|下一个|还有吗|再推荐一个)$/u.test(
@@ -137,12 +168,6 @@ export function discoveryIntent(
       )
     )
       return { type: 'next' }
-    if (
-      /^(?:take me there|go there|let s go there|directions(?: please)?|就去这[里个]|带我去那[里儿]|去这里|去那儿|导航到这里)$/u.test(
-        text0,
-      )
-    )
-      return { type: 'choose' }
   }
   const display = categoryTranscript(clean, text0)
   const text = normalise(display)

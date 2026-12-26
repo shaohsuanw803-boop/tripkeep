@@ -180,7 +180,11 @@ export function spokenUpdate(report: LiveReport, prior?: number) {
 
 // Coalesce identical foreground and manual reads only while outstanding. The
 // server owns the time-limited feed cache. Reusing a response never extends it.
-type InFlight = { controller: AbortController; users: number; response: Promise<unknown> }
+type InFlight = {
+  controller: AbortController
+  users: number
+  response: ReturnType<typeof requestFeed>
+}
 const reads = new Map<string, InFlight>()
 async function requestFeed(body: string, signal: AbortSignal) {
   const response = await fetch(updatesPath, {
@@ -193,14 +197,18 @@ async function requestFeed(body: string, signal: AbortSignal) {
     signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
     body,
   })
-  if (!response.ok) throw new Error(tr('Can’t verify this service', '无法核对班次'))
-  return response.json()
+  const hint = response.headers.get(response.ok ? 'X-Tripkeep-Poll-After' : 'Retry-After')
+  const ms = hint && /^\d+$/u.test(hint) ? Number(hint) * 1000 : 0
+  // Ignore missing or out-of-range hints rather than overflowing a browser timer.
+  const pollAfter = ms > 0 && ms <= 2_147_483_647 ? ms : undefined
+  return { ok: response.ok, raw: response.ok ? await response.json() : undefined, pollAfter }
 }
 
 export async function readVictoria(
   journey: Journey,
   payload: ReturnType<typeof watchPayload>,
   signal: AbortSignal,
+  onPollAfter?: (milliseconds: number) => void,
 ): Promise<Change[]> {
   signal.throwIfAborted()
   if (!localHost() || journey.source !== 'live' || !payload.rides.length) return []
@@ -218,8 +226,11 @@ export async function readVictoria(
     signal.addEventListener('abort', abort, { once: true })
   })
   try {
-    const raw = await Promise.race([entry.response, cancelled])
+    const { ok, raw, pollAfter } = await Promise.race([entry.response, cancelled])
     signal.throwIfAborted()
+    // Notify each remaining reader independently, including a poll sharing a manual refresh.
+    if (pollAfter !== undefined) onPollAfter?.(pollAfter)
+    if (!ok) throw new Error(tr('Can’t verify this service', '无法核对班次'))
     return freshObservations(journey, raw, Date.now())
       .filter((c) => payload.rides.some((ride) => ride.index === c.index))
       .map((c) => ({ ...c, origin: 'victoria' }))

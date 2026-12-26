@@ -64,7 +64,7 @@ test('specific preferences change the suggestion, and short replies only work in
   assert.equal(first('How do I get to the most popular beach?'), 'St Kilda Beach')
   assert.equal(discoveryIntent('is the beach busy right now?', [])?.type, 'unsupported')
   assert.equal(discoveryIntent('take me there', [], prev)?.type, 'choose')
-  assert.equal(discoveryIntent('take me there', []), undefined)
+  assert.equal(discoveryIntent('take me there', [])?.type, 'clarifyPlace')
   assert.equal(discoveryIntent('where should I go?', [])?.type, 'clarify')
   assert.equal(discoveryIntent('recommend something fun', [])?.type, 'clarify')
 })
@@ -107,8 +107,6 @@ test('protect exact names, negatives and actual trip questions from the recommen
     'the fastest route to Melbourne Museum',
     'From Flinders Street to St Kilda Beach',
     'take me to Melbourne Central',
-    '不要推荐海滩',
-    "don't recommend a beach",
     'cancel',
     'which platform?',
     '从 Southern Cross 坐 tram 去墨大',
@@ -119,4 +117,40 @@ test('protect exact names, negatives and actual trip questions from the recommen
   const place = { id: 'b', label: 'Best Beach', point: { name: 'Pin', lat: -37.84, lon: 144.93 } }
   assert.equal(discoveryIntent('Best Beach', [place]), undefined)
   assert.equal(discoveryIntent('go to Best Beach', [place]), undefined)
+})
+
+test('stop recommending consumes the refusal without searching, even after a suggested place', () => {
+  const previous = query('What is the best quiet beach?')
+  for (const text of [
+    'No more beach recommendations, please',
+    'Stop suggesting beaches',
+    'Please stop recommending cafés',
+    "don't recommend a beach",
+    '不要推荐海滩',
+    '别再推荐海滩了',
+    '别再推荐 beach 了',
+  ]) {
+    assert.equal(discoveryIntent(text, [], previous)?.type, 'stop', text)
+    assert.equal(discoveryIntent(text, [])?.type, 'stop', text)
+  }
+  for (const text of ['No transfers', 'No more transfers', '不要换乘', 'Where is my stop?'])
+    assert.equal(discoveryIntent(text, [], previous), undefined, text)
+})
+
+test('a reference binds only to the current suggestion of the requested kind', () => {
+  const beach = query('What is the best quiet beach?')
+  const cafe = query('recommend a café')
+  for (const text of ['就去这个 beach', '带我去这个海滩', 'take me to this beach', '就去这个beach吧']) {
+    assert.equal(discoveryIntent(text, [], beach)?.type, 'choose', text)
+    assert.equal(discoveryIntent(text, [], cafe)?.type, 'clarifyPlace', text)
+    assert.equal(discoveryIntent(text, [])?.type, 'clarifyPlace', text)
+  }
+  for (const text of ['Take me there, please', '带我去那里']) {
+    assert.equal(discoveryIntent(text, [], beach)?.type, 'choose', text)
+    assert.equal(discoveryIntent(text, [])?.type, 'clarifyPlace', text)
+  }
+  assert.equal(discoveryIntent('就去这个 café', [], cafe)?.type, 'choose')
+  for (const text of ['Take me to Beach Road', '7 Beach Road', 'Take me to St Kilda Beach'])
+    assert.equal(discoveryIntent(text, [], beach), undefined, text)
+  assert.notEqual(discoveryIntent('Do not take me there', [], beach)?.type, 'choose')
 })

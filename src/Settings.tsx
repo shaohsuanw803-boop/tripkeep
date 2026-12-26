@@ -204,7 +204,7 @@ export function Settings({
             {tr('Replay the alert', '重播等车提醒')} <Radio size={16} />
           </button>
         ) : (
-          <a className="playWait" href="/?demo=1&view=wait">
+          <a className="playWait" href="?demo=1&view=wait">
             {tr('Try an alternative service', '体验等车提醒与改乘')} <ArrowUpRight size={15} />
           </a>
         )}

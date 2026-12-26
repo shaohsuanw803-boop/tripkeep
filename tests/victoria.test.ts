@@ -485,3 +485,73 @@ test('Victoria returns distinct trips within a single authenticated feed in pass
   ])
   assert.equal(calls, 1)
 })
+
+test('a cancelled Tram 58 reader returning at 59s needs only the remaining second', async () => {
+  let time = now
+  const attempts: number[] = []
+  const watch = createVictoria(
+    'fixture',
+    async (_, init) => {
+      attempts.push(time - now)
+      if (attempts.length > 1) return feed()
+      return new Promise<Response>((_, reject) => {
+        const s = init!.signal!
+        s.addEventListener('abort', () => reject(s.reason), { once: true })
+      })
+    },
+    () => time,
+  )
+  const body = { rides: [ride] }
+  const reader = new AbortController()
+  const pending = watch(body, reader.signal)
+  time += 100
+  reader.abort()
+  await assert.rejects(pending, { name: 'AbortError' })
+  time = now + 59000
+  await assert.rejects(watch(body, signal), { retryAfter: 1 })
+  time = now + 59999
+  await assert.rejects(watch(body, signal), { retryAfter: 1 })
+  assert.deepEqual(attempts, [0])
+  time++
+  assert.deepEqual(await watch(body, signal), [normal])
+  assert.deepEqual(attempts, [0, 60000])
+})
+
+test('each feed keeps its own limit, and a healthy mode can refresh during a longer outage', async () => {
+  let time = now
+  const requests: string[] = []
+  const watch = createVictoria(
+    'fixture',
+    async (url) => {
+      const blocked = String(url).includes('/bus/')
+      requests.push(blocked ? 'bus' : 'tram')
+      if (!blocked) return feed()
+      return new Response(null, { status: 429, headers: { 'Retry-After': '130' } })
+    },
+    () => time,
+  )
+  const leg = {
+    ...ride,
+    index: 4,
+    mode: 'bus',
+    tripId: ride.tripId.replace(tram, bus),
+    fromId: bus + '_a',
+    toId: bus + '_b',
+  }
+  const delays: number[] = []
+  const readBoth = () => watch({ rides: [ride, leg] }, signal, (seconds) => delays.push(seconds))
+  await assert.rejects(watch({ rides: [leg] }, signal), { retryAfter: 130 })
+  time += 1000
+  assert.deepEqual(await readBoth(), [normal])
+  time += 59000
+  assert.deepEqual(await readBoth(), [normal])
+  time += 1000
+  await readBoth()
+  time += 60000
+  await readBoth()
+  assert.deepEqual(delays, [60, 1, 60, 9])
+  assert.deepEqual(requests, ['bus', 'tram', 'tram', 'tram'])
+  time += 9000
+  await readBoth()
+  assert.deepEqual(requests.slice(-1), ['bus'])
+})

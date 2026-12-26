@@ -397,7 +397,7 @@ export function WaitHint({
               tr(' with Transitous', ' 的发车信息')
         }
       >
-        <img width={30} height={30} alt="" src="/green-cat.svg" />
+        <img width={30} height={30} alt="" src="./green-cat.svg" />
         <span>
           {disrupted
             ? lineLabel(l) + tr(' has changed', ' 有变动')

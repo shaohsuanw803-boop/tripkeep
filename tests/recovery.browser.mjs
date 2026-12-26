@@ -30,8 +30,48 @@ export async function checkRecovery(browser, origin) {
     locale: 'zh-CN',
     timezoneId: 'Australia/Melbourne',
   }
+  // Compare options without freezing the UI order. Only an isolated test profile is read.
+  const lines = (p) =>
+    p
+      .locator('.routeRow .routes')
+      .evaluateAll((rows) =>
+        rows
+          .map((row) => Array.from(row.querySelectorAll('span'), (el) => el.textContent.trim()))
+          .sort(),
+      )
+  const stored = (p) =>
+    p.evaluate(async () => {
+      const read = (request) =>
+        new Promise((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        })
+      const db = await read(indexedDB.open('tripkeep-local'))
+      try {
+        const range = IDBKeyRange.bound('lookup:data:', 'lookup:data:\uffff')
+        const rows = await read(db.transaction('state').objectStore('state').getAll(range))
+        return rows
+          .flatMap((raw) =>
+            JSON.parse(raw).routes.map(({ journey }) => ({ id: journey.id, legs: journey.legs })),
+          )
+          .sort((a, b) => a.id.localeCompare(b.id))
+      } finally {
+        db.close()
+      }
+    })
   async function fixture({ demo = false, all = false } = {}) {
     const ctx = await browser.newContext(screen)
+    const locationRequests = []
+    await ctx.exposeFunction('recordPositionRequest', (key) => locationRequests.push(key))
+    await ctx.addInitScript(() => {
+      for (const key of ['getCurrentPosition', 'watchPosition'])
+        Object.defineProperty(navigator.geolocation, key, {
+          value: () => {
+            void window.recordPositionRequest(key)
+            return 0
+          },
+        })
+    })
     const p = await ctx.newPage()
     const calls = [],
       errors = []
@@ -80,18 +120,29 @@ export async function checkRecovery(browser, origin) {
     }
     await p.goto(origin + (demo ? '/?demo=1' : '/?view=map'))
     await p.waitForFunction(() => navigator.serviceWorker.controller !== null)
-    return { ctx, p, tap, ask, calls, submit, recent, close }
+    return { ctx, p, tap, ask, calls, submit, recent, close, locationRequests }
   }
   // A preview, not a chosen service. No navigation button, sign-in or GPS granted.
   {
-    const { p, ctx, tap, submit, calls, recent, close } = await fixture({ all: true })
+    const { p, ctx, tap, submit, calls, recent, close, locationRequests } = await fixture({ all: true })
     try {
       await submit()
       assert.equal(await p.locator('.routeRow').count(), 2)
+      const before = await lines(p)
+      assert.deepEqual(before, [['电车 11', '电车 22'], ['电车 58']])
       await p.clock.setFixedTime(new Date(now + 360000))
       await recent()
       await p.locator('.lookupRow').waitFor()
       assert.equal(await p.locator('.recentRow').count(), 1)
+      const saved = await stored(p)
+      assert.equal(new Set(saved.map((row) => row.id)).size, 2)
+      assert.deepEqual(
+        saved
+          .flatMap((row) => row.legs.map((leg) => leg.tripId))
+          .filter(Boolean)
+          .sort(),
+        ['test-11', 'test-22', 'test-58'],
+      )
       await ctx.setOffline(true)
       await p.reload()
       await p.locator('.continueLookup').waitFor()
@@ -100,6 +151,11 @@ export async function checkRecovery(browser, origin) {
       await p.locator('.continueLookup').click()
       await p.locator('.replayInfo').filter({ hasText: '离线' }).waitFor()
       assert.equal(await p.locator('.routeRow').count(), 2)
+      assert.deepEqual(await lines(p), before)
+      assert.deepEqual(await stored(p), saved)
+      assert.deepEqual(locationRequests, [])
+      assert.equal(calls.length, 1)
+      assert.ok(calls[0].pathname.endsWith('/plan'))
       assert.match(await p.locator('.choiceList').innerText(), /需核对/)
       assert.doesNotMatch(await p.locator('.choiceList').innerText(), /没有合适的路线/)
       await p.locator('.map .endTag').first().waitFor({ state: 'attached' })
@@ -210,12 +266,21 @@ export async function checkRecovery(browser, origin) {
   // A prior selection consumes its visible list, but a repeat question must
   // still see the other services, even from the map in a fresh offline tab.
   {
-    const { p, tap, ask, calls, submit, close, ctx } = await fixture({ all: true })
+    const { p, tap, ask, calls, submit, close, ctx, locationRequests } = await fixture({ all: true })
     try {
       await submit()
       await p.locator('.routeRow').filter({ hasText: '22' }).first().click()
       await p.locator('.journeyTimeline').filter({ hasText: '22' }).waitFor({ state: 'attached' })
+      const originalTimeline = await p.locator('.journeyTimeline').textContent()
       await ctx.setOffline(true)
+      const tab = await ctx.newPage()
+      await tab.clock.setFixedTime(new Date(now))
+      await tab.goto(origin, { waitUntil: 'commit' })
+      await tab.locator('.journeyTimeline').filter({ hasText: '22' }).waitFor({ state: 'attached' })
+      assert.equal(await tab.locator('.journeyTimeline').textContent(), originalTimeline)
+      assert.deepEqual(locationRequests, [])
+      assert.equal(calls.length, 1)
+      await tab.close()
       await p.reload()
       await tap('返回地图')
       await tap('小途助手')

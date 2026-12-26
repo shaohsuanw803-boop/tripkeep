@@ -277,7 +277,7 @@ export function record(o: VoiceOptions, host: MicrophoneHost, engine: Engine) {
         track.addEventListener('ended', stop, options)
       }
       audio = host.context()
-      await audio.audioWorklet.addModule('/voice/mic.js')
+      await audio.audioWorklet.addModule('./voice/mic.js')
       if (finished) return
       await audio.resume()
       if (finished) return

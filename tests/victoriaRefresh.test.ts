@@ -159,3 +159,22 @@ test('aborting a manual refresh does not trigger a journey-provider fallback', a
   await assert.rejects(click, { name: 'AbortError' })
   assert.deepEqual(calls, ['feed'])
 })
+
+test('foreground readers receive the local delay on errors and cached hits, ignoring invalid hints', async (t) => {
+  const replies = [
+    new Response(null, { status: 503, headers: { 'Retry-After': '1' } }),
+    new Response(null, { status: 503, headers: { 'Retry-After': '130' } }),
+    Response.json([direct], { headers: { 'X-Tripkeep-Poll-After': '9' } }),
+    ...['', '0', '-1', '1.5', 'NaN', '2147483648'].map(
+      (value) => new Response(null, { status: 503, headers: { 'Retry-After': value } }),
+    ),
+  ]
+  fixture(t, async () => replies.shift()!)
+  const delays: number[] = []
+  const read = () => readVictoria(j, watchPayload(j, now), signal, (ms) => delays.push(ms))
+  await assert.rejects(read())
+  await assert.rejects(read())
+  assert.equal((await read())[0].status, 'updated')
+  while (replies.length) await assert.rejects(read())
+  assert.deepEqual(delays, [1000, 130000, 9000])
+})

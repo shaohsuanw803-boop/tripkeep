@@ -121,7 +121,15 @@ export function useDiscovery(pins: Favorite[], origin: SearchOrigin, choose: Cho
       last.current = undefined
       return
     }
-    if (intent.type === 'unsupported') {
+    if (intent.type === 'stop' || intent.type === 'clarifyPlace') {
+      clear()
+      last.current = undefined
+      setNotice(
+        intent.type === 'stop'
+          ? tr('Suggestions stopped.', '已停止推荐。')
+          : tr('Which place do you mean?', '你指的是哪个地点？'),
+      )
+    } else if (intent.type === 'unsupported') {
       last.current = undefined
       setNotice(
         tr(
@@ -131,16 +139,19 @@ export function useDiscovery(pins: Favorite[], origin: SearchOrigin, choose: Cho
       )
     } else if (intent.type === 'next' && prior) {
       if (prior.places.length > 1) next()
-      else
+      else {
+        last.current = undefined
         setNotice(
           tr(
             'That’s my only match. Try another area or a different preference.',
             '只找到这一处。可以换个区域或偏好。',
           ),
         )
-    } else if (intent.type === 'choose' && prior)
+      }
+    } else if (intent.type === 'choose' && prior) {
+      last.current = undefined
       choose(prior.places[prior.index].point, 1, prior.query.mode)
-    else if (intent.type === 'ideas') {
+    } else if (intent.type === 'ideas') {
       const { query } = intent
       const places = guidePicks(query)
       last.current = undefined
