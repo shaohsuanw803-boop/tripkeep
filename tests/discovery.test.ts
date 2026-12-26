@@ -189,3 +189,66 @@ test('unresolved references and polite suffixes never fall through as addresses'
   const pin = { id: 'a', label: 'This Place', point: { name: 'Cafe', lat: -37.8, lon: 144.9 } }
   assert.equal(discoveryIntent('Take me to This Place', [pin], beach), undefined)
 })
+
+test('a route constraint cannot turn a reference into a street address', () => {
+  const cafe = query('recommend a café')
+  for (const text of [
+    'Take me to this beach, no transfers',
+    'Take me to that one, no transfers',
+    'Take me there, no transfers',
+    '带我去那里，不换乘',
+  ]) {
+    assert.equal(discoveryIntent(text, [])?.type, 'clarifyPlace', text)
+    assert.equal(discoveryIntent(text, [], cafe)?.type, 'clarifyPlace', text)
+  }
+})
+
+test('a saved name takes priority over a similarly worded card', () => {
+  const cafe = query('recommend a café')
+  const pin = { id: 'a', label: '那家咖啡店', point: { name: 'My saved café', lat: -37.75, lon: 145 } }
+  for (const text of ['带我去那家咖啡店', '请带我去那家咖啡店', '导航到那家咖啡店', '去那家咖啡店吧']) {
+    assert.equal(discoveryIntent(text, [pin], cafe), undefined, text)
+    assert.equal(discoveryIntent(text, [], cafe)?.type, 'choose', text)
+  }
+})
+
+test('questions about a stop stay with the itinerary', () => {
+  for (const text of [
+    'Which stop do you recommend I get off the train at?',
+    'At which stop do you recommend I change to tram 3?',
+  ]) {
+    assert.equal(discoveryIntent(text, []), undefined, text)
+  }
+})
+
+test('declining a place or more ideas ends the offer', () => {
+  const beach = query('a quiet beach')
+  for (const text of [
+    'No more ideas for the beach',
+    '不去这个海滩',
+    '我不需要推荐海滩',
+    '别再 recommend beach 了',
+    'Thanks, stop suggesting beaches',
+  ]) {
+    assert.equal(discoveryIntent(text, [], beach)?.type, 'stop', text)
+  }
+  assert.notEqual(discoveryIntent('还有别的推荐吗', [], beach)?.type, 'stop')
+})
+
+test('a prior recommendation can only refer to the visible matching place', () => {
+  const beach = query('a quiet beach')
+  const cafe = query('recommend a café')
+  for (const text of ['Take me to the beach you just recommended', '就去刚才推荐的那个 beach']) {
+    assert.equal(discoveryIntent(text, [], beach)?.type, 'choose', text)
+    assert.equal(discoveryIntent(text, [], cafe)?.type, 'clarifyPlace', text)
+    assert.equal(discoveryIntent(text, [])?.type, 'clarifyPlace', text)
+  }
+})
+
+test('a question about conditions at this beach never substitutes a quieter beach', () => {
+  const beach = query('popular beach')
+  for (const text of ['Is this beach quiet?', '这个 beach 安静吗？', 'Is it crowded now?']) {
+    assert.equal(discoveryIntent(text, [], beach)?.type, 'unsupported', text)
+  }
+  assert.equal(first('How about a quieter one?', beach), 'Sandridge Beach')
+})

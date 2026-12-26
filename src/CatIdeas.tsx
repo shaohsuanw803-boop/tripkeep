@@ -46,6 +46,7 @@ function IdeaCard({ picks, choose, next }: { picks: Picks; choose: ChooseIdea; n
   const { open } = usePlaceViewer()
   const Icon = venueIcon(place.kind)
   const summary = reason(place)
+  const address = query.area && !query.near ? place.point.detail : undefined
   const label = query.near
     ? relativeTo(origin)
     : place.point.name === 'St Kilda Beach' && !query.area && !query.focus
@@ -67,13 +68,14 @@ function IdeaCard({ picks, choose, next }: { picks: Picks; choose: ChooseIdea; n
           <span className="ideaName">
             <small>
               {label}
+              {address && ' · ' + address}
               {query.near && ' · ' + distanceFrom(origin, place.point)}
             </small>
             <b className="ideaTitle">{place.point.name}</b>
           </span>
           <ChevronRight size={18} aria-hidden />
         </button>
-        {summary && <p>{summary}</p>}
+        {summary && summary !== address && <p>{summary}</p>}
       </div>
       <div className="ideaActions">
         {places.length > 1 && (

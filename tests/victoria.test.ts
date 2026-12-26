@@ -20,6 +20,14 @@ const ride = {
   start: now,
   end: now + 600_000,
 }
+const busLeg = {
+  ...ride,
+  index: 4,
+  mode: 'bus',
+  tripId: ride.tripId.replace(tram, bus),
+  fromId: bus + '_a',
+  toId: bus + '_b',
+}
 const trip = { tripId: '_58_run', startDate: '20261223', startTime: '08:00:00' }
 const board = { stopId: 'stop_A', stopSequence: 9, departure: { time: sec + 120 } }
 const alight = { stopId: 'stop_B', stopSequence: 16, arrival: { time: sec + 725 } }
@@ -530,17 +538,9 @@ test('each feed keeps its own limit, and a healthy mode can refresh during a lon
     },
     () => time,
   )
-  const leg = {
-    ...ride,
-    index: 4,
-    mode: 'bus',
-    tripId: ride.tripId.replace(tram, bus),
-    fromId: bus + '_a',
-    toId: bus + '_b',
-  }
   const delays: number[] = []
-  const readBoth = () => watch({ rides: [ride, leg] }, signal, (seconds) => delays.push(seconds))
-  await assert.rejects(watch({ rides: [leg] }, signal), { retryAfter: 130 })
+  const readBoth = () => watch({ rides: [ride, busLeg] }, signal, (seconds) => delays.push(seconds))
+  await assert.rejects(watch({ rides: [busLeg] }, signal), { retryAfter: 130 })
   time += 1000
   assert.deepEqual(await readBoth(), [normal])
   time += 59000
@@ -554,4 +554,40 @@ test('each feed keeps its own limit, and a healthy mode can refresh during a lon
   time += 9000
   await readBoth()
   assert.deepEqual(requests.slice(-1), ['bus'])
+})
+
+test('a slow bus cannot hide a cancellation another rider has already fetched', async () => {
+  let time = now
+  const calls: number[] = []
+  let release!: (value: Response) => void
+  const waiting = new Promise<Response>((resolve) => {
+    release = resolve
+  })
+  const watch = createVictoria(
+    'fixture',
+    async (url) => {
+      calls.push(time - now)
+      if (String(url).includes('/bus/')) return waiting
+      if (time === now) return feed()
+      const cancelled = update([], {
+        trip: { ...trip, scheduleRelationship: rt.TripDescriptor.ScheduleRelationship.CANCELED },
+        timestamp: sec + 58,
+      })
+      return feed([cancelled], { timestamp: sec + 59 })
+    },
+    () => time,
+  )
+  const tramOnly = { rides: [ride] }
+  assert.deepEqual(await watch(tramOnly, signal), [normal])
+  time += 59000
+  const delays: number[] = []
+  const both = watch({ rides: [ride, busLeg] }, signal, (delay) => delays.push(delay))
+  time += 1000
+  const latest = await watch(tramOnly, signal)
+  assert.equal(latest[0].status, 'cancelled')
+  time += 1000
+  release(feed([]))
+  assert.deepEqual(await both, latest)
+  assert.deepEqual(delays, [58])
+  assert.deepEqual(calls, [0, 59000, 60000])
 })

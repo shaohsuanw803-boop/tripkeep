@@ -94,6 +94,10 @@ export async function checkDiscovery(browser, origin) {
     await send('recommend a café in Carlton')
     await title.waitFor()
     assert.match(await card.innerText(), /Carlton/i)
+    // The suburb must come from the address, even if the guide only talks about food.
+    assert.match(await card.locator('.ideaName small').innerText(), /Carlton/i)
+    await btn('Another pick').click()
+    assert.match(await card.locator('.ideaName small').innerText(), /Carlton/i)
     await send('beach near me')
     await card.filter({ hasText: 'Straight line from map centre' }).waitFor()
     await send('best beach in Sydney')
@@ -168,7 +172,13 @@ export async function checkDiscovery(browser, origin) {
     await send('想去刚刚提过的那个呀')
     await notice.filter({ hasText: 'Which place?' }).waitFor()
     assert.equal(await dest.inputValue(), '24 Flinders Street')
-    for (const ambiguous of ['就去这个 beach', '就去这个地方', '就去这个 beach 谢谢']) {
+    for (const ambiguous of [
+      '就去这个 beach',
+      '就去这个地方',
+      '就去这个 beach 谢谢',
+      'Take me to this beach, no transfers',
+      '就去刚才推荐的那个 beach',
+    ]) {
       await send('recommend a café', 'Seven Seeds')
       await send(ambiguous)
       await notice.filter({ hasText: 'Which place do you mean?' }).waitFor()
@@ -181,10 +191,17 @@ export async function checkDiscovery(browser, origin) {
       assert.equal(await title.count(), 0)
       assert.equal(await dest.inputValue(), '24 Flinders Street')
     }
+    await send('popular beach', 'St Kilda Beach')
+    await send('Is this beach quiet?')
+    await notice.filter({ hasText: 'live crowd levels' }).waitFor()
+    assert.equal(await title.count(), 0)
+    assert.equal(await dest.inputValue(), '24 Flinders Street')
     await send('a quiet beach', 'Sandridge Beach')
     await send('No more beach recommendations, please')
     await notice.filter({ hasText: 'Suggestions stopped' }).waitFor()
     assert.equal(await start.inputValue(), 'Queen Victoria Market')
+    await send('Take me to the beach you just recommended')
+    await notice.filter({ hasText: 'Which place do you mean?' }).waitFor()
     await send('a beach for photos', 'Dendy Street Beach')
     assert.equal(await dest.inputValue(), '24 Flinders Street')
     assert.equal(await p.evaluate(() => window.geoCalls), 0)
@@ -220,9 +237,15 @@ export async function checkDiscovery(browser, origin) {
     await trip.press('Enter')
     await notice.filter({ hasText: 'Which place do you mean?' }).waitFor()
     assert.equal(await p.locator('.journeyTimeline').textContent(), original)
-    await trip.fill('Where do I change?')
-    await trip.press('Enter')
-    await p.locator('.answerCard h3').filter({ hasText: 'Melbourne Central Station' }).waitFor()
+    for (const question of [
+      'Which stop do you recommend I get off the train at?',
+      'Where do I change?',
+    ]) {
+      await trip.fill(question)
+      await trip.press('Enter')
+      await p.locator('.answerCard h3').filter({ hasText: 'Melbourne Central Station' }).waitFor()
+      assert.equal(await p.locator('.journeyTimeline').textContent(), original)
+    }
     assert.equal(await title.count(), 0)
     await p.goto(origin + '/?view=map&lang=zh')
     await btn('小途助手').click()

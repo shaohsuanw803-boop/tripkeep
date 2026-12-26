@@ -237,6 +237,7 @@ type Entry = {
   pending: boolean
   next: number
   promise?: Promise<G.FeedMessage>
+  snapshot?: G.FeedMessage
 }
 
 // One short-lived, shared snapshot per mode. No passenger data, query string,
@@ -272,7 +273,8 @@ export function createVictoria(key: string, send: typeof fetch = fetch, clock: (
         await response.body?.cancel().catch(() => {})
         throw new VictoriaUnavailable()
       }
-      return await decode(response, signal)
+      entry.snapshot = await decode(response, signal)
+      return entry.snapshot
     } catch {
       throw new VictoriaUnavailable()
     } finally {
@@ -304,21 +306,22 @@ export function createVictoria(key: string, send: typeof fetch = fetch, clock: (
     signal.throwIfAborted()
     const rides = batch(body)
     const sources = [...new Set(rides.map((r) => r.feed))]
-    const results = await Promise.allSettled(sources.map((feed) => read(feed, signal)))
-    signal.throwIfAborted()
     if (!sources.length) return []
+    await Promise.allSettled(sources.map((feed) => read(feed, signal)))
+    signal.throwIfAborted()
     const now = clock()
-    // Returning to an existing snapshot must not restart its one-minute window.
-    // The earliest eligible mode can refresh while the others keep their own limits.
-    const next = Math.min(...sources.map((feed) => cache.get(feed)!.next))
+    // Another reader can refresh one feed while we wait on a slower mode.
+    // Take both the data and the retry time from the same generation of each feed.
+    const entries = sources.map((feed) => cache.get(feed)!)
+    const next = Math.min(...entries.map((entry) => (entry.pending ? now : entry.next)))
     const seconds = Math.max(1, Math.ceil((next - now) / 1000))
-    if (results.every((row) => row.status === 'rejected')) throw new VictoriaUnavailable(seconds)
+    if (!entries.some((entry) => entry.snapshot)) throw new VictoriaUnavailable(seconds)
     onPollAfter?.(seconds)
     const changes: Change[] = []
     for (const ride of rides) {
-      const result = results[sources.indexOf(ride.feed)]
-      if (result.status !== 'fulfilled') continue
-      const change = observation(ride, result.value, now)
+      const { snapshot } = entries[sources.indexOf(ride.feed)]
+      if (!snapshot) continue
+      const change = observation(ride, snapshot, now)
       if (change) changes.push(change)
     }
     return changes
