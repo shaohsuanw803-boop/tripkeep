@@ -38,7 +38,7 @@ npm run preview
 
 On Windows, [Start-Tripkeep.cmd](Start-Tripkeep.cmd) can install, build and open the app after cloning. **The app links below open on your computer.** Keep the preview running. If the launcher opens port `4191`, use that port in place of `4188`.
 
-### One-minute local walkthrough
+### One-minute walkthrough after setup
 
 1. Open the [sample trip](http://127.0.0.1:4188/?demo=1&view=sample&lang=en). Reload before choosing anything. Tap **Last search** to recover the list.
 2. Choose **Mernda line → Tram 3**. When **Saved** appears, reload again. Look for **Trip restored** and the same **08:30** train from **Platform 9**.

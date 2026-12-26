@@ -4,7 +4,13 @@ import { validVicRide } from './serviceIdentity.ts'
 import { face } from './stopNames.ts'
 import { day, isFresh, modeName, time, routeLabel } from './utils.ts'
 import type { Journey, Change, Leg } from './types.ts'
-import { featuresPath, updatesPath, isProvider, type Provider } from './cloudContract.ts'
+import {
+  featuresPath,
+  updatesPath,
+  pollAfterHeader,
+  isProvider,
+  type Provider,
+} from './cloudContract.ts'
 const min = 60_000
 export const localHost = () =>
   typeof location !== 'undefined' && ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
@@ -30,24 +36,27 @@ export function lineLabel(l: Leg) {
   if (english) return routeLabel(l)
   return /^[0-9]{1,4}[a-z]?$/iu.test(l.route) ? l.route + tr('', ' 路') : l.route || modeName[l.mode]
 }
-export function watchPayload(j: Journey, now: number) {
+// Only the current rides go over the wire. The next window is local scheduling state.
+export function watchSchedule(j: Journey, now: number) {
+  let nextEntry = Infinity
   const rides = j.legs.flatMap((l, index) => {
     const { tripId, mode, start, end } = l
-    if (
-      j.source !== 'live' ||
-      mode === 'walk' ||
-      !tripId ||
-      start > now + 30 * min ||
-      end < now - 30 * min
-    )
-      return []
+    if (j.source !== 'live' || mode === 'walk' || !tripId || end < now - 30 * min) return []
     const fromId = l.from.id,
       toId = l.to.id
     if (!fromId || !toId || !validVicRide({ mode, start, end, tripId, fromId, toId })) return []
     if (l.stops.some((s) => s.id === fromId || s.id === toId)) return []
+    const opens = start - 30 * min
+    if (opens > now) {
+      nextEntry = Math.min(nextEntry, opens)
+      return []
+    }
     return [{ index, mode, tripId, fromId, toId, start, end }]
   })
-  return { rides: rides.slice(0, 8) }
+  return { payload: { rides: rides.slice(0, 8) }, nextEntry }
+}
+export function watchPayload(j: Journey, now: number) {
+  return watchSchedule(j, now).payload
 }
 const millis = v.pipe(v.number(), v.safeInteger())
 const observation = v.strictObject({
@@ -197,7 +206,7 @@ async function requestFeed(body: string, signal: AbortSignal) {
     signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
     body,
   })
-  const hint = response.headers.get(response.ok ? 'X-Tripkeep-Poll-After' : 'Retry-After')
+  const hint = response.headers.get(response.ok ? pollAfterHeader : 'Retry-After')
   const ms = hint && /^\d+$/u.test(hint) ? Number(hint) * 1000 : 0
   // Ignore missing or out-of-range hints rather than overflowing a browser timer.
   const pollAfter = ms > 0 && ms <= 2_147_483_647 ? ms : undefined

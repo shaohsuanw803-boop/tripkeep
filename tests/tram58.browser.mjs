@@ -1,7 +1,7 @@
 // Public Route 58 stop and trip identifiers from the Flagstaff → Zoo query.
 // The clock and feed changes here are controlled test inputs, never passenger data.
 import assert from 'node:assert/strict'
-import bindings from 'gtfs-realtime-bindings'
+import { now, depart, arrive, tram, tramFeed } from './tram58.fixture.mjs'
 import { createVictoria } from '../server/victoria.ts'
 
 export async function checkTram58(browser, origin) {
@@ -15,39 +15,7 @@ export async function checkTram58(browser, origin) {
   page.setDefaultTimeout(9000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  const rt = bindings.transit_realtime
-  const gtfs = '03-58--11-UL-149434945'
-  const source = 'au-vic-Transport-Victoria-metro-trams_'
-  const tripId = '20261225_15:19_' + source + gtfs
-  const now = Date.parse('2026-12-25T04:45:00Z')
-  const depart = Date.parse('2026-12-25T04:57:00Z')
-  const arrive = Date.parse('2026-12-25T05:10:00Z')
-  const a = {
-    name: '7-Flagstaff Station/William St',
-    lat: -37.81203,
-    lon: 144.95651,
-    stopId: source + '18201',
-    scheduledDeparture: new Date(depart).toISOString(),
-  }
-  const b = {
-    name: '26-Melbourne Zoo/Royal Park',
-    lat: -37.78243,
-    lon: 144.94925,
-    stopId: source + '18546',
-    scheduledArrival: new Date(arrive).toISOString(),
-  }
-  const tram = {
-    mode: 'TRAM',
-    routeShortName: '58',
-    headsign: 'West Coburg',
-    tripId,
-    from: a,
-    to: b,
-    startTime: a.scheduledDeparture,
-    endTime: b.scheduledArrival,
-    scheduledStartTime: a.scheduledDeparture,
-    scheduledEndTime: b.scheduledArrival,
-  }
+  const { tripId, from: a, to: b } = tram
   let clock = now,
     shift = 0,
     arrivalShift = 4,
@@ -64,26 +32,7 @@ export async function checkTram58(browser, origin) {
       )
       assert.equal(new Headers(init.headers).get('KeyID'), 'fixture-only')
       requests++
-      const msg = rt.FeedMessage.create({
-        header: { gtfsRealtimeVersion: '2.0', timestamp: Math.floor(clock / 1000) - (stale ? 150 : 15) },
-        entity: [
-          {
-            id: '58-north',
-            tripUpdate: {
-              trip: { tripId: gtfs, startDate: '20261225', startTime: '15:19:00' },
-              stopTimeUpdate: [
-                { stopId: '18201', stopSequence: 10, departure: { time: depart / 1000 + shift * 60 } },
-                {
-                  stopId: '18546',
-                  stopSequence: 20,
-                  arrival: { time: arrive / 1000 + arrivalShift * 60 },
-                },
-              ],
-            },
-          },
-        ],
-      })
-      return new Response(Uint8Array.from(rt.FeedMessage.encode(msg).finish()))
+      return tramFeed(clock, shift, arrivalShift, stale ? 150 : 15)
     },
     () => clock,
   )

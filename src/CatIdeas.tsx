@@ -110,27 +110,23 @@ export function useDiscovery(pins: Favorite[], origin: SearchOrigin, choose: Cho
     last.current = p
     show(p)
   }
-  function next() {
-    const p = last.current
-    if (p) update({ ...p, index: (p.index + 1) % p.places.length })
+  function next(p: Picks) {
+    update({ ...p, index: (p.index + 1) % p.places.length })
   }
   function ask(raw: string): string | undefined {
+    // Consume one follow-up. Only showing another card creates fresh context.
     const prior = last.current
+    last.current = undefined
     const intent = discoveryIntent(raw, pins, prior?.query)
-    if (!intent) {
-      last.current = undefined
-      return
-    }
+    if (!intent) return
     if (intent.type === 'stop' || intent.type === 'clarifyPlace') {
       clear()
-      last.current = undefined
       setNotice(
         intent.type === 'stop'
           ? tr('Suggestions stopped.', '已停止推荐。')
           : tr('Which place do you mean?', '你指的是哪个地点？'),
       )
     } else if (intent.type === 'unsupported') {
-      last.current = undefined
       setNotice(
         tr(
           'I can suggest a quieter beach, but I can’t see live crowd levels.',
@@ -138,9 +134,8 @@ export function useDiscovery(pins: Favorite[], origin: SearchOrigin, choose: Cho
         ),
       )
     } else if (intent.type === 'next' && prior) {
-      if (prior.places.length > 1) next()
+      if (prior.places.length > 1) next(prior)
       else {
-        last.current = undefined
         setNotice(
           tr(
             'That’s my only match. Try another area or a different preference.',
@@ -149,12 +144,10 @@ export function useDiscovery(pins: Favorite[], origin: SearchOrigin, choose: Cho
         )
       }
     } else if (intent.type === 'choose' && prior) {
-      last.current = undefined
       choose(prior.places[prior.index].point, 1, prior.query.mode)
     } else if (intent.type === 'ideas') {
       const { query } = intent
       const places = guidePicks(query)
-      last.current = undefined
       if (places.length) update({ query, origin, places, index: 0 })
       else {
         setNotice(tr('Looking on the map…', '正在地图中查找…'))
@@ -172,7 +165,6 @@ export function useDiscovery(pins: Favorite[], origin: SearchOrigin, choose: Cho
       }
       return intent.display
     } else {
-      last.current = undefined
       setNotice(
         tr(
           'What sounds good? Try a beach, a café or a museum.',
@@ -186,7 +178,7 @@ export function useDiscovery(pins: Favorite[], origin: SearchOrigin, choose: Cho
     ask,
     clear,
     panel: picks ? (
-      <IdeaCard picks={picks} choose={choose} next={next} />
+      <IdeaCard picks={picks} choose={choose} next={() => next(picks)} />
     ) : notice ? (
       <div className="guideNotice" role="status">
         {notice}

@@ -1,53 +1,64 @@
-// Controlled Tram 58 inputs adapted from tests/tram58.browser.mjs. No provider calls.
+// Controlled transfer and cancellation cases. No provider calls.
 import assert from 'node:assert/strict'
 import { preview } from 'vite'
 import { setTimeout as tick } from 'node:timers/promises'
-import bindings from 'gtfs-realtime-bindings'
+import { now, tram, tramFeed, tripFeed } from './tram58.fixture.mjs'
 import { createVictoria } from '../server/victoria.ts'
+import { updatesPath, featuresPath } from '../src/cloudContract.ts'
 import { gateway } from '../server/gateway.ts'
 
-const now = Date.parse('2026-12-25T04:45:00Z'),
-  departure = now + 720000,
-  arrival = now + 1500000
-const operator = 'au-vic-Transport-Victoria-metro-trams_',
-  id = '03-58--11-UL-149434945'
-const tram = {
-  mode: 'TRAM',
-  routeShortName: '58',
-  headsign: 'West Coburg',
-  tripId: '20261225_15:19_' + operator + id,
+// The bus first enters the 30-minute watch window at +60s. Its feed can
+// serve the rider while the tram feed is rate-limited until +130s.
+const busSource = 'au-vic-Transport-Victoria-myki-buses_'
+const leaves = new Date(now + 31 * 60000).toISOString()
+const arrives = new Date(now + 40 * 60000).toISOString()
+const transfer = {
+  mode: 'BUS',
+  routeShortName: '404',
+  headsign: 'Test terminus',
+  tripId: '20261225_16:16_' + busSource + 'connection',
   from: {
-    name: '7-Flagstaff Station/William St',
-    lat: -37.81203,
-    lon: 144.95651,
-    stopId: operator + '18201',
-    scheduledDeparture: new Date(departure).toISOString(),
+    name: 'Zoo',
+    lat: tram.to.lat,
+    lon: tram.to.lon,
+    stopId: busSource + 'b1',
+    scheduledDeparture: leaves,
   },
   to: {
-    name: '26-Melbourne Zoo/Royal Park',
-    lat: -37.78243,
-    lon: 144.94925,
-    stopId: operator + '18546',
-    scheduledArrival: new Date(arrival).toISOString(),
+    name: 'Terminus',
+    lat: -37.774,
+    lon: 144.94,
+    stopId: busSource + 'b2',
+    scheduledArrival: arrives,
   },
-  startTime: new Date(departure).toISOString(),
-  endTime: new Date(arrival).toISOString(),
-  scheduledStartTime: new Date(departure).toISOString(),
-  scheduledEndTime: new Date(arrival).toISOString(),
+  startTime: leaves,
+  endTime: arrives,
+  scheduledStartTime: leaves,
+  scheduledEndTime: arrives,
 }
 
 // Exercise the real loopback HTTP boundary, including request cancellation.
 // Only the provider and the page clock are simulated.
 export async function checkResumeFeed(browser, config) {
+  await exercise(browser, config, 'cancel')
+  await exercise(browser, config, 'transfer')
+}
+async function exercise(browser, config, scenario) {
+  const multi = scenario === 'transfer'
+  const modes = []
   let ms = 0,
     aborts = 0
   const calls = [],
     reads = []
   const watch = createVictoria(
     'fixture',
-    async (_url, { signal }) => {
+    async (url, { signal }) => {
       calls.push(ms)
-      if (calls.length === 1)
+      const mode = String(url).includes('/bus/') ? 'bus' : 'tram'
+      modes.push(mode)
+      if (multi && mode === 'tram')
+        return new Response(null, { status: 429, headers: { 'Retry-After': '130' } })
+      if (!multi && calls.length === 1)
         return new Promise((_, fail) => {
           signal.addEventListener(
             'abort',
@@ -58,23 +69,16 @@ export async function checkResumeFeed(browser, config) {
             { once: true },
           )
         })
-      const { FeedMessage } = bindings.transit_realtime
-      const feed = FeedMessage.create({
-        header: { gtfsRealtimeVersion: '2.0', timestamp: Math.floor((now + ms) / 1000) - 5 },
-        entity: [
-          {
-            id: '58-north',
-            tripUpdate: {
-              trip: { tripId: id, startDate: '20261225', startTime: '15:19:00' },
-              stopTimeUpdate: [
-                { stopId: '18201', stopSequence: 10, departure: { time: departure / 1000 + 120 } },
-                { stopId: '18546', stopSequence: 20, arrival: { time: arrival / 1000 + 240 } },
-              ],
-            },
-          },
-        ],
-      })
-      return new Response(Uint8Array.from(FeedMessage.encode(feed).finish()))
+      if (mode === 'bus')
+        return tripFeed(now + ms, {
+          tripId: 'connection',
+          startTime: '16:16:00',
+          board: 'b1',
+          alight: 'b2',
+          departure: Date.parse(leaves) + 60000,
+          arrival: Date.parse(arrives) + 60000,
+        })
+      return tramFeed(now + ms, 2, 4, 5)
     },
     () => now + ms,
   )
@@ -94,8 +98,7 @@ export async function checkResumeFeed(browser, config) {
         },
       )
       server.middlewares.use((req, res, next) => {
-        if (['/api/tripkeep/features', '/api/tripkeep/updates'].includes(req.url))
-          return handle(req, res, next)
+        if ([featuresPath, updatesPath].includes(req.url)) return handle(req, res, next)
         return next()
       })
     },
@@ -126,7 +129,11 @@ export async function checkResumeFeed(browser, config) {
     await ctx.route('https://**/*', (r) => {
       const u = new URL(r.request().url())
       return u.hostname === 'api.transitous.org' && u.pathname.endsWith('/plan')
-        ? r.fulfill({ json: { itineraries: [{ transfers: 0, legs: [tram] }] } })
+        ? r.fulfill({
+            json: {
+              itineraries: [{ transfers: multi ? 1 : 0, legs: multi ? [tram, transfer] : [tram] }],
+            },
+          })
         : r.abort()
     })
     const click = (name) => p.getByRole('button', { name, exact: true }).click()
@@ -152,13 +159,33 @@ export async function checkResumeFeed(browser, config) {
       await p.locator('.routeRow').filter({ hasText: '58' }).first().click()
       await click('Get alerts for this trip')
       await confirm(() => calls.length === 1, 'initial request')
+      if (multi) {
+        await status.filter({ hasText: 'Updates paused' }).waitFor({ state: 'attached' })
+        assert.deepEqual(modes, ['tram'])
+        await advance(59999)
+        assert.deepEqual(reads, [0])
+        await advance(1)
+        await confirm(
+          () => calls.length >= 2,
+          'the new bus feed should start at +60s despite a 130s tram limit',
+        )
+        assert.deepEqual(calls, [0, 60000])
+        assert.deepEqual(modes, ['tram', 'bus'])
+        await status.filter({ hasText: 'Live updates' }).waitFor({ state: 'attached' })
+        assert.match(await p.locator('.journeyTimeline').textContent(), /16:17/)
+        assert.match(await p.locator('.journeyTimeline').textContent(), /16:26/)
+        assert.deepEqual(reads, [0, 60000])
+        assert.deepEqual(errors, [])
+        console.log(
+          'PASS independent feeds: bus eligible and requested at 60s, tram still waiting until 130s',
+        )
+        return
+      }
       await advance(100)
       await visible(false)
       await confirm(() => aborts === 1, 'server cancelled last reader')
       await advance(58900)
-      const resumed = p.waitForResponse(
-        (r) => r.url().endsWith('/api/tripkeep/updates') && r.status() === 503,
-      )
+      const resumed = p.waitForResponse((r) => r.url().endsWith(updatesPath) && r.status() === 503)
       await visible(true)
       assert.equal((await resumed).headers()['retry-after'], '1')
       await confirm(() => reads.length === 2, 'resume check')

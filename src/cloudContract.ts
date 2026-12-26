@@ -117,3 +117,4 @@ export function safePhrase(value: unknown): value is string {
 export const cloudPath = '/api/tripkeep/interpret'
 export const featuresPath = '/api/tripkeep/features'
 export const updatesPath = '/api/tripkeep/updates'
+export const pollAfterHeader = 'X-Tripkeep-Poll-After'

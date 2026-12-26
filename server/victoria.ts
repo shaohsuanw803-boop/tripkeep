@@ -197,9 +197,6 @@ export class VictoriaUnavailable extends Error {
     this.retryAfter = retryAfter
   }
 }
-function unavailable() {
-  return new VictoriaUnavailable()
-}
 
 export type VictoriaWatch = (
   body: unknown,
@@ -209,17 +206,17 @@ export type VictoriaWatch = (
 
 async function decode(response: Response, signal: AbortSignal) {
   const reader = response.body?.getReader()
-  if (!reader) throw unavailable()
+  if (!reader) throw new VictoriaUnavailable()
   const parts: Uint8Array[] = []
   let size = 0
   try {
-    if (Number(response.headers.get('content-length')) > maxBytes) throw unavailable()
+    if (Number(response.headers.get('content-length')) > maxBytes) throw new VictoriaUnavailable()
     while (true) {
       const chunk = await reader.read()
       signal.throwIfAborted()
       if (chunk.done) break
       size += chunk.value.length
-      if (size > maxBytes) throw unavailable()
+      if (size > maxBytes) throw new VictoriaUnavailable()
       parts.push(chunk.value)
     }
   } finally {
@@ -230,7 +227,7 @@ async function decode(response: Response, signal: AbortSignal) {
     msg.header.gtfsRealtimeVersion !== '2.0' ||
     msg.header.incrementality !== FeedHeader.Incrementality.FULL_DATASET
   )
-    throw unavailable()
+    throw new VictoriaUnavailable()
   return msg
 }
 
@@ -273,11 +270,11 @@ export function createVictoria(key: string, send: typeof fetch = fetch, clock: (
           retry && Number.isSafeInteger(retry) ? retry : 0,
         )
         await response.body?.cancel().catch(() => {})
-        throw unavailable()
+        throw new VictoriaUnavailable()
       }
       return await decode(response, signal)
     } catch {
-      throw unavailable()
+      throw new VictoriaUnavailable()
     } finally {
       entry.pending = false
     }
@@ -293,7 +290,7 @@ export function createVictoria(key: string, send: typeof fetch = fetch, clock: (
     entry.readers++
     let abort!: () => void
     const cancelled = new Promise<never>((_, reject) => {
-      abort = () => reject(unavailable())
+      abort = () => reject(new VictoriaUnavailable())
       signal.addEventListener('abort', abort, { once: true })
     })
     try {
@@ -332,7 +329,7 @@ export function createVictoria(key: string, send: typeof fetch = fetch, clock: (
     signal.throwIfAborted()
     const msg = await read('tram', signal)
     const at = epoch(msg.header.timestamp)
-    if (!Number.isFinite(at) || at <= 0) throw unavailable()
+    if (!Number.isFinite(at) || at <= 0) throw new VictoriaUnavailable()
     const count = msg.entity.filter((e) => !e.isDeleted && e.tripUpdate?.trip?.tripId).length
     return { at, count, fresh: fresh(at, clock()) }
   }

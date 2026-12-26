@@ -187,7 +187,8 @@ export function Guide({
     }
     if (!action.start(text)) {
       const entry = plannerInput(text, favorites, 1, false)
-      if (entry.kind === 'help' && english && !/\p{Script=Han}/u.test(text)) {
+      // Keep an unresolved utterance in the assistant in either language.
+      if (entry.kind === 'help') {
         setRetry(true)
         return
       }

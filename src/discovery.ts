@@ -113,10 +113,14 @@ function areaOf(text: string) {
 // Consume refusals here so the map cannot treat the sentence as an address.
 // "No transfers" is a travel preference, not a request to end suggestions.
 const stopIdeas =
-  /^(?:please )?(?:(?:no more|stop|don t|dont|do not|cancel|end)\b.*\b(?:recommend(?:ations?|ing)?|suggest(?:ions?|ing)?)\b|(?:请)?(?:不要|别|不用|停止|取消|不想)(?:再|继续)?(?:给我|帮我)?推荐)/u
+  /\b(?:no more|no further|stop|don t|dont|do not|cancel|end)\b(?: (?!transfers?\b|changes?\b|stops?\b)\p{L}+){0,5} (?:recommend(?:ations?|ing)?|suggest(?:ions?|ing)?)\b/u
+const stopIdeasZh = /(?:不要|别|不用|停止|取消|不想)(?:再|继续|给我|帮我|为我|向我){0,3}推荐/u
 
 function placeReply(text: string, previous?: IdeaQuery): Intent | undefined {
-  const phrase = text.replace(/^please | please$|吧$/gu, '').trim()
+  const phrase = text
+    .replace(/^(?:please |请你?|麻烦你?)/u, '')
+    .replace(/(?: (?:please|thanks|thank you)|谢谢你?|吧)$/u, '')
+    .trim()
   const reference = phrase.match(
     /^(?:(?:take me|go|navigate|let s go) to (?:this|that)\b|(?:就)?(?:带我去|导航到|去)[这那][个家片座])\s*(.*)$/u,
   )
@@ -124,7 +128,7 @@ function placeReply(text: string, previous?: IdeaQuery): Intent | undefined {
     const noun = reference[1]
     if (!noun || noun === 'one') return { type: previous ? 'choose' : 'clarifyPlace' }
     const kind = words.get(noun)
-    if (kind) return { type: previous?.kind === kind ? 'choose' : 'clarifyPlace' }
+    return { type: kind && previous?.kind === kind ? 'choose' : 'clarifyPlace' }
   }
   if (
     /^(?:take me there|go there|let s go there|(?:就)?(?:带我去|导航到|去)[这那][里儿])$/u.test(phrase)
@@ -150,7 +154,8 @@ export function discoveryIntent(
   const text0 = normalise(clean)
   if (
     stopIdeas.test(text0) ||
-    (previous && /^(?:stop|no more|no thanks|不用了|别再推荐了)$/u.test(text0))
+    stopIdeasZh.test(text0.replaceAll(' ', '')) ||
+    (previous && /^(?:stop|no more|no thanks|不用了)(?: please| thanks)?$/u.test(text0))
   )
     return { type: 'stop' }
   if (

@@ -1,6 +1,6 @@
 import { tr, english } from './language.ts'
 import { useState, useEffect, useRef } from 'react'
-import { type Features, readVictoria, localFeatures, watchPayload } from './live.ts'
+import { type Features, readVictoria, localFeatures, watchSchedule } from './live.ts'
 import { isFresh } from './utils.ts'
 import { saveBroadcast } from './store.ts'
 import type { Journey, Change } from './types.ts'
@@ -75,11 +75,11 @@ export function useRealtime(
     async function poll() {
       if (signal.aborted || document.hidden || !navigator.onLine) return
       const now = Date.now()
-      const body = watchPayload(j, now)
+      const { payload: body, nextEntry } = watchSchedule(j, now)
       if (!body.rides.length) {
-        if (j.legs.some((l) => l.mode !== 'walk' && l.start > now + 30 * 60_000)) {
+        if (Number.isFinite(nextEntry)) {
           show('outside')
-          timer = window.setTimeout(poll, 60_000)
+          timer = window.setTimeout(poll, Math.min(60_000, nextEntry - now))
         } else show('unavailable')
         return
       }
@@ -94,7 +94,10 @@ export function useRealtime(
       } catch {
         show('paused')
       }
-      if (!signal.aborted) timer = window.setTimeout(poll, delay)
+      // A later leg may enter the watch window before the current feed can retry.
+      // The gateway continues to enforce each provider's own limit.
+      if (!signal.aborted)
+        timer = window.setTimeout(poll, Math.min(delay, Math.max(0, nextEntry - Date.now())))
     }
     show('loading')
     void poll()

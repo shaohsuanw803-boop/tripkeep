@@ -1,6 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { VictoriaUnavailable, type VictoriaWatch } from './victoria.ts'
-import { featuresPath, updatesPath, cloudPath, safePhrase } from '../src/cloudContract.ts'
+import {
+  featuresPath,
+  updatesPath,
+  pollAfterHeader,
+  cloudPath,
+  safePhrase,
+} from '../src/cloudContract.ts'
 import { attachSpeech, type SpeechOptions } from './streaming.ts'
 import { infer } from './intent.ts'
 import { connectionPage, connectionMessage } from './connectLanguage.ts'
@@ -133,7 +139,7 @@ export function gateway(
       if (path === updatesPath) {
         if (!services.watch) return respond(503)
         const observations = await services.watch(body, controller.signal, (seconds) => {
-          if (!res.destroyed) res.setHeader('X-Tripkeep-Poll-After', String(seconds))
+          if (!res.destroyed) res.setHeader(pollAfterHeader, String(seconds))
         })
         return respond(200, observations)
       }

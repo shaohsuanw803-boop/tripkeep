@@ -1,5 +1,6 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
+import { pollAfterHeader } from '../src/cloudContract.ts'
 import { readVictoria, watchPayload } from '../src/live.ts'
 import { refreshJourney } from '../src/useRefresh.ts'
 import type { Journey, Leg } from '../src/types.ts'
@@ -164,7 +165,7 @@ test('foreground readers receive the local delay on errors and cached hits, igno
   const replies = [
     new Response(null, { status: 503, headers: { 'Retry-After': '1' } }),
     new Response(null, { status: 503, headers: { 'Retry-After': '130' } }),
-    Response.json([direct], { headers: { 'X-Tripkeep-Poll-After': '9' } }),
+    Response.json([direct], { headers: { [pollAfterHeader]: '9' } }),
     ...['', '0', '-1', '1.5', 'NaN', '2147483648'].map(
       (value) => new Response(null, { status: 503, headers: { 'Retry-After': value } }),
     ),

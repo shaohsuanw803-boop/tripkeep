@@ -154,3 +154,38 @@ test('a reference binds only to the current suggestion of the requested kind', (
     assert.equal(discoveryIntent(text, [], beach), undefined, text)
   assert.notEqual(discoveryIntent('Do not take me there', [], beach)?.type, 'choose')
 })
+
+test('a polite refusal clears the suggestion even if another place type is named', () => {
+  const beach = query('a quiet beach')
+  for (const text of [
+    'Thanks, no more beach recommendations, please',
+    'I want no more beach recommendations',
+    'No more suggestions, thanks',
+    '请你别再推荐海滩了',
+    '请你别再推荐 beach 了',
+    '谢谢，不要再给我推荐了',
+    '不用再推荐了，谢谢',
+  ])
+    assert.equal(discoveryIntent(text, [], beach)?.type, 'stop', text)
+  for (const text of ['No more transfers, recommend a route', 'Next stop', 'Stop 8', '想少换乘，别绕路'])
+    assert.notEqual(discoveryIntent(text, [], beach)?.type, 'stop', text)
+})
+
+test('unresolved references and polite suffixes never fall through as addresses', () => {
+  const cafe = query('recommend a café')
+  const beach = query('a quiet beach')
+  for (const text of [
+    '就去这个地方',
+    '就去这个 beach 谢谢',
+    '带我去那家店',
+    'Take me to this place',
+    'take me to that one over there',
+  ]) {
+    assert.equal(discoveryIntent(text, [], cafe)?.type, 'clarifyPlace', text)
+    assert.equal(discoveryIntent(text, [])?.type, 'clarifyPlace', text)
+  }
+  assert.equal(discoveryIntent('就去这个 beach 谢谢', [], beach)?.type, 'choose')
+  assert.equal(discoveryIntent('Take me to this beach, thanks', [], beach)?.type, 'choose')
+  const pin = { id: 'a', label: 'This Place', point: { name: 'Cafe', lat: -37.8, lon: 144.9 } }
+  assert.equal(discoveryIntent('Take me to This Place', [pin], beach), undefined)
+})

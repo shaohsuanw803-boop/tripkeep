@@ -165,10 +165,22 @@ export async function checkDiscovery(browser, origin) {
     await send('the most popular beach in Melbourne', 'St Kilda Beach')
     assert.equal(await start.inputValue(), 'Queen Victoria Market')
     assert.equal(await dest.inputValue(), '24 Flinders Street')
-    await send('recommend a café', 'Seven Seeds')
-    await send('就去这个 beach')
-    await notice.filter({ hasText: 'Which place do you mean?' }).waitFor()
+    await send('想去刚刚提过的那个呀')
+    await notice.filter({ hasText: 'Which place?' }).waitFor()
     assert.equal(await dest.inputValue(), '24 Flinders Street')
+    for (const ambiguous of ['就去这个 beach', '就去这个地方', '就去这个 beach 谢谢']) {
+      await send('recommend a café', 'Seven Seeds')
+      await send(ambiguous)
+      await notice.filter({ hasText: 'Which place do you mean?' }).waitFor()
+      assert.equal(await dest.inputValue(), '24 Flinders Street')
+    }
+    for (const stop of ['Thanks, no more beach recommendations, please', '请你别再推荐 beach 了']) {
+      await send('a quiet beach', 'Sandridge Beach')
+      await send(stop)
+      await notice.filter({ hasText: 'Suggestions stopped' }).waitFor()
+      assert.equal(await title.count(), 0)
+      assert.equal(await dest.inputValue(), '24 Flinders Street')
+    }
     await send('a quiet beach', 'Sandridge Beach')
     await send('No more beach recommendations, please')
     await notice.filter({ hasText: 'Suggestions stopped' }).waitFor()
