@@ -4,11 +4,11 @@
 
 **A Melbourne journey planner that remembers the route you previewed, even if you never pressed Start.**
 
-[Try the demo](#quick-start) · [How it works](#how-it-works) · [Live Tram 58 check](docs/V31.md#tram-58) · [Full guide](docs/GUIDE.md)
+[Read the one-page case study (PDF)](docs/Tripkeep-Case-Study.pdf) · [Run locally](#quick-start) · [How it works](#how-it-works) · [Full guide](docs/GUIDE.md)
 
 As an international student in Melbourne, I’d check Google Maps, put my phone away and look again a few stops later. If the app reloaded mid-trip, it could suggest a different tram from my new location. I just wanted to know **where to change on the trip I’d already picked**.
 
-That’s why Tripkeep saves a route as soon as you look at it.
+That’s why Tripkeep saves the options as soon as you preview them. In an offline browser test, [both original options came back after a six-minute break](tests/recovery.browser.mjs) without another route search or a location request.
 
 | Reopen the trip | Ask where to change | Check another tram |
 | :--- | :--- | :--- |
@@ -36,14 +36,14 @@ npm run build
 npm run preview
 ```
 
-On Windows, [Start-Tripkeep.cmd](Start-Tripkeep.cmd) can install, build and open the app after cloning. Keep the preview running. If it opens on port `4191`, use that port in the links below.
+On Windows, [Start-Tripkeep.cmd](Start-Tripkeep.cmd) can install, build and open the app after cloning. **The app links below open on your computer.** Keep the preview running. If the launcher opens port `4191`, use that port in place of `4188`.
 
-### One-minute walkthrough after setup
+### One-minute local walkthrough
 
 1. Open the [sample trip](http://127.0.0.1:4188/?demo=1&view=sample&lang=en). Reload before choosing anything. Tap **Last search** to recover the list.
 2. Choose **Mernda line → Tram 3**. When **Saved** appears, reload again. Look for **Trip restored** and the same **08:30** train from **Platform 9**.
 3. Tap **Ask** and type `Where do I change?` The cat points you to Swanston Street, Stop 8, a 220 m walk from Melbourne Central.
-4. Open the [waiting demo](http://127.0.0.1:4188/?demo=1&view=wait&lang=en). After about ten seconds, tap **Other services**. Try **Switch to Tram 72**, then **Original trip**.
+4. Open the [waiting demo](http://127.0.0.1:4188/?demo=1&view=wait&lang=en). When **Waiting for Tram 3?** appears, tap **Other services**. Look for **4 stops** and **08:58**. Try **Switch to Tram 72**, then **Original trip**.
 
 ### Plan a real trip
 
@@ -66,11 +66,14 @@ Tripkeep uses **React, TypeScript and Vite**, with a local Node.js service for o
 
 | Check | Result |
 | --- | --- |
+| [Recover a preview and a chosen trip](tests/recovery.browser.mjs) | After a six-minute break and an offline reload, the same two options, service IDs and legs came back. A separate check reopened the selected timeline in a fresh tab in the same browser. |
+| [Resume Tram 58 updates](tests/resumeFeed.browser.mjs) | In a simulated interruption, returning at 59 seconds triggered a refresh at second 60. Previously it waited until second 119. A [separate check](tests/victoria.test.ts) protects a 130-second service limit. |
+| [Ask, refine, stop or choose](tests/discovery.browser.mjs) | 12 of 12 typed examples passed across English, Mandarin and mixed phrasing. After “No more beach recommendations”, “Take me there” asks which place you mean. |
 | [Live Tram 58 predictions](docs/V31.md#tram-58) | A scheduled 18:03 departure moved to 18:05:54. The app alerted once, stayed quiet on the repeated forecast and then showed the revised 18:04:30 prediction. |
 | [English dictation](docs/V32.md#english-voice-check-on-25-december-2026) | The right place came first in **24/24** clips, with **20/24** exact transcripts. Median response after speech ended was **236 ms** across 23 timed clips. |
 | [Mixed-language speech](docs/GUIDE.md#mixed-language-voice-check) | Qwen preserved the places and direction in **12/12** trials across six phrases played twice. Median response after speech ended was **1.58 s**. |
 
-The tram check measured feed predictions. The small speech tests used synthetic voices. Accuracy on a noisy platform remains untested.
+The first three checks use controlled inputs. The live Tram 58 example records a past prediction. The test did not measure the actual arrival. The speech samples used synthetic voices. Accuracy on a noisy platform remains untested.
 
 ## Verify it yourself
 
@@ -79,9 +82,10 @@ npm test
 npm run eval:agent
 npm run eval:hybrid
 npm run test:browser
+node tests/release.browser.mjs
 ```
 
-The browser checks use Edge on Windows. On other systems, first run `npx playwright install chromium`. [Test details](docs/GUIDE.md#verify-it-yourself) · [GitHub Actions](.github/workflows/check.yml)
+The browser checks use Edge on Windows. On other systems, first run `npx playwright install chromium`. The release check uses the clean demo build from Quick start, with `VITE_PROJECT_CONTACT` unset. [Test details](docs/GUIDE.md#verify-it-yourself) · [GitHub Actions](.github/workflows/check.yml)
 
 **Scope.** Saved itineraries can reopen offline. New routes and fresh predictions need a network connection. Tripkeep has no background tracking, lock-screen alerts or turn-by-turn driving guidance.
 
