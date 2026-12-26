@@ -196,7 +196,10 @@ async function exercise(browser, config, scenario) {
       await status.filter({ hasText: 'Live updates' }).waitFor({ state: 'attached' })
       assert.deepEqual(calls, [0, 60000])
       assert.deepEqual(reads, [0, 59000, 60000])
-      assert.match(await p.locator('.journeyTimeline').textContent(), /15:57/)
+      const timeline = await p.locator('.journeyTimeline').textContent()
+      assert.match(timeline, /15:57/) // saved departure
+      assert.match(timeline, /15:59/) // fresh prediction
+      assert.match(timeline, /16:14/) // independently delayed arrival
       await visible(false)
       await status.filter({ hasText: 'Live updates' }).waitFor({ state: 'detached' })
       await advance(130000)

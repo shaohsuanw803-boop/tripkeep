@@ -40,6 +40,8 @@ On Windows, [Start-Tripkeep.cmd](Start-Tripkeep.cmd) can install, build and open
 
 ### One-minute walkthrough after setup
 
+Use a fresh browser profile for the full sequence. If the sample already shows your saved Mernda line → Tram 3 trip, continue at step 3.
+
 1. Open the [sample trip](http://127.0.0.1:4188/?demo=1&view=sample&lang=en). Reload before choosing anything. Tap **Last search** to recover the list.
 2. Choose **Mernda line → Tram 3**. When **Saved** appears, reload again. Look for **Trip restored** and the same **08:30** train from **Platform 9**.
 3. Tap **Ask** and type `Where do I change?` The cat points you to Swanston Street, Stop 8, a 220 m walk from Melbourne Central.
@@ -67,7 +69,7 @@ Tripkeep uses **React, TypeScript and Vite**, with a local Node.js service for o
 | Check | Result |
 | --- | --- |
 | [Recover a preview and a chosen trip](tests/recovery.browser.mjs) | After a six-minute break and an offline reload, the same two options, service IDs and legs came back. A separate check reopened the selected timeline in a fresh tab in the same browser. |
-| [Resume Tram 58 updates](tests/resumeFeed.browser.mjs) | In a simulated interruption, returning at 59 seconds triggered a refresh at second 60. Previously it waited until second 119. A [separate check](tests/victoria.test.ts) protects a 130-second service limit. |
+| [Resume Tram 58 updates](tests/resumeFeed.browser.mjs) | In a simulated interruption, returning at 59 seconds triggered a refresh at second 60. [Five paired replays](docs/RELIABILITY.md) confirmed the previous version waited until second 119. A [separate check](tests/victoria.test.ts) protects a 130-second service limit. |
 | [Ask, refine, stop or choose](tests/discovery.browser.mjs) | 12 of 12 typed examples passed across English, Mandarin and mixed phrasing. After “No more beach recommendations”, “Take me there” asks which place you mean. |
 | [Live Tram 58 predictions](docs/V31.md#tram-58) | A scheduled 18:03 departure moved to 18:05:54. The app alerted once, stayed quiet on the repeated forecast and then showed the revised 18:04:30 prediction. |
 | [English dictation](docs/V32.md#english-voice-check-on-25-december-2026) | The right place came first in **24/24** clips, with **20/24** exact transcripts. Median response after speech ended was **236 ms** across 23 timed clips. |
