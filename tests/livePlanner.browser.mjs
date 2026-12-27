@@ -113,6 +113,14 @@ export async function checkLivePlanner(browser, origin) {
     ])
     await p.setViewportSize({ width: 320, height: 568 })
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await p.goto(origin + '/?demo=1&view=map')
+    const demo = p.getByRole('navigation').getByText('Demo', { exact: true })
+    await demo.waitFor()
+    const fits = await demo.evaluate(async (label) => {
+      await document.fonts.ready
+      return label.scrollWidth <= label.clientWidth
+    })
+    assert.ok(fits, 'Demo must fit in its own space before Plan a real trip')
     assert.deepEqual(errors, [])
     console.log(
       'PASS Live planner, dual search, English cat, map choices, address privacy, stale results and 320px layout',

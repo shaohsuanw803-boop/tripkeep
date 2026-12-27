@@ -559,12 +559,6 @@ h1 svg {
   border-radius: 100%;
   background: #ef9e33;
 }
-.modeTag span {
-  background: var(--line);
-  height: 15px;
-  width: 1px;
-  margin: 0 4px;
-}
 .mapTools {
   position: absolute;
   right: 22px;
