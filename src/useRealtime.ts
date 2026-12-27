@@ -6,6 +6,32 @@ import { saveBroadcast } from './store.ts'
 import type { Journey, Change } from './types.ts'
 import { DEMO_NOW, demoChanges } from './demo.ts'
 
+// The trip clock advances immediately on return from a suspended tab.
+export function useTravelClock() {
+  const [online, setOnline] = useState(navigator.onLine)
+  const [visible, setVisible] = useState(!document.hidden)
+  const [tick, setTick] = useState(Date.now)
+  useEffect(() => {
+    const online = () => setOnline(navigator.onLine)
+    window.addEventListener('online', online)
+    window.addEventListener('offline', online)
+    const onShow = () => {
+      setVisible(!document.hidden)
+      setTick(Date.now())
+    }
+    document.addEventListener('visibilitychange', onShow)
+    const clock = window.setInterval(() => setTick(Date.now()), 15000)
+    return () => {
+      window.removeEventListener('online', online)
+      window.removeEventListener('offline', online)
+      document.removeEventListener('visibilitychange', onShow)
+      clearInterval(clock)
+    }
+  }, [])
+
+  return { online, visible, tick }
+}
+
 export function useFeatures(wanted: boolean) {
   const [features, set] = useState<Features>({ victoria: false })
   useEffect(() => {

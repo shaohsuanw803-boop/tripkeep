@@ -30,27 +30,26 @@ import {
 import type { Journey, Point, Result } from './types.ts'
 import { lookupTime, type CaptureLookup, type Lookup } from './lookup.ts'
 import { day, time, short } from './utils.ts'
-import { geocode, plan } from './api.ts'
+import { geocode } from './api.ts'
 
 import { aliasKey, type Favorite } from './favorites.ts'
 import { samePoint, suggestions } from './shortcuts.ts'
 import { plannerDraftText, plannerInput } from './plannerInput.ts'
 import type { PlaceCandidate } from './placeMatch.ts'
-import { TransportTabs, type TravelMode, type TransitView } from './RoadPreview.tsx'
+import { TransportTabs, type TravelMode } from './RoadPreview.tsx'
 import { VoiceControl } from './VoiceControl.tsx'
 import { preparePlaceSearch } from './localPlaces.ts'
 import './planner-v2.css'
 import { PlaceIcon, placeName } from './FavoritePlaces.tsx'
 import { distinguishPlaces, landmarks, historyPoint, endpointLabels } from './places.ts'
 import { demoMode } from './scope.ts'
-import { choicesWithEvidence } from './candidates.ts'
+import { searchTransit, type TransitBatch, type TransitView } from './transitSearch.ts'
+import { useTransitPreview } from './useTransitPreview.ts'
 export const contact = import.meta.env.VITE_PROJECT_CONTACT as string | undefined
 
-import { isDemoCross } from './roadSamples.ts'
 import { RouteRow } from './RouteChoice.tsx'
 import type { DirectionChoice } from './utterance.ts'
-import { rank, paceForService, modes, type Preference } from './ranking.ts'
-import { DEMO_NOW } from './demo.ts'
+import { modes, type Preference } from './ranking.ts'
 
 export type Draft = {
   fields: string[]
@@ -159,15 +158,23 @@ export function Planner({
     ? [undefined, undefined]
     : [historyPoint(seedTrip?.from), historyPoint(seedTrip?.to)]
   const [pref, setPref] = useState(restore?.pref ?? (initial === 'search' ? saved : current))
-  const [directOnly, setDirectOnly] = useState(
-    previousTab?.directOnly ?? (initial === 'results' && directBatch),
+  // Linked lists follow library updates. A new query owns its result snapshot.
+  const [list, setList] = useState<TransitBatch | 'linked' | null>(
+    previousTab ?? (initial === 'results' ? 'linked' : null),
   )
-  const [lookupId, setLookupId] = useState(previousTab?.lookupId ?? restoredLookup?.id ?? freshListId)
-  const [savedAt, setSavedAt] = useState<number | undefined>(
-    previousTab?.savedAt ?? restoredLookup?.opened,
-  )
-  const [replayedAt, setReplayedAt] = useState(previousTab?.replayedAt ?? restoredLookup?.opened)
-  const [extra, setExtra] = useState<Result[] | null>(previousTab?.extra ?? null)
+  const batch =
+    list === 'linked'
+      ? {
+          results: choices,
+          extra: null,
+          directOnly: directBatch,
+          lookupId: restoredLookup?.id ?? freshListId,
+          savedAt: restoredLookup?.opened,
+          replayedAt: restoredLookup?.opened,
+        }
+      : list
+  const { extra = null, directOnly = false, lookupId, savedAt, replayedAt } = batch ?? {}
+  const { demo, merged, ranked, preview, inspect } = useTransitPreview(batch, history, pref, base, pace)
   const firstText = initial === 'search' ? utterance?.trim() : undefined
   const [spokenRoute] = useState(() => {
     if (!firstText || demoMode || !contact) return
@@ -225,17 +232,12 @@ export function Planner({
     if (changed) setPref(saved)
     lastDefault.current = saved
   }, [saved])
-  // An opened result list follows changes from other tabs. A new query owns its results.
-  const [localResults, setResults] = useState<Result[] | null | undefined>(
-    previousTab?.results ?? (initial === 'search' ? null : undefined),
-  )
-  const results = localResults === undefined ? choices : localResults
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => request.current?.abort(), [])
   const [tabQuery, setTabQuery] = useState(activation === 'query')
-  const showing = results !== null || tabQuery
+  const showing = batch !== null || tabQuery
   // One explicit Transit click from a walk/drive without a transit list.
   // Allow React to tear down a test mount before dispatching the request.
   useEffect(() => {
@@ -293,16 +295,14 @@ export function Planner({
   useEffect(() => {
     if (!home || !editSignal || mapPick) return
     invalidate()
-    setResults(null)
-    setExtra(null)
+    setList(null)
     const id = requestAnimationFrame(() => input.current[focused]?.focus())
     return () => cancelAnimationFrame(id)
   }, [editSignal])
   function invalidate(keepSelection = false) {
     routeAfterPick.current = false
     request.current?.abort()
-    setInspectId(undefined)
-    setInspected(undefined)
+    inspect()
     pendingMatches.current = undefined
     setBusy(false)
     setHits(null)
@@ -447,64 +447,25 @@ export function Planner({
       }
       const [a, b] = pair ?? points
       if (!a || !b) throw new Error(tr('Choose a start and destination first.', '请先选择起点和终点。'))
-      if (Math.abs(a.lat - b.lat) + Math.abs(a.lon - b.lon) < 0.0001)
-        throw new Error(tr('Choose two places farther apart.', '起点和终点太近，请选择不同地点'))
-      if (demoMode && (!isDemoCross(a) || !samePoint(b, landmarks[1])))
-        throw new Error(
-          tr(
-            'The demo goes from Southern Cross to the University of Melbourne. Swap the stops.',
-            '演示路线仅从 Southern Cross 到墨尔本大学，请交换起终点。',
-          ),
-        )
-      const record = capture(
-        base && samePoint(base.from, a) && samePoint(base.to, b) ? base.id : undefined,
-      )
-      const routes = demoMode
-        ? choices
-        : await plan(
-            a,
-            b,
-            signal,
-            direct,
-            tramOnly && a === points[0] && b === points[1] ? 'TRAM' : undefined,
-          )
-      if (signal.aborted) return
-      if (routes.length) {
-        const batch = supplement && results ? choicesWithEvidence(results, routes, []) : routes
-        const nextPreference =
-          direct && !supplement
-            ? { ...requested, mode: 'direct' as const }
-            : !direct && requested.mode === 'direct'
-              ? { ...requested, mode: 'fewer' as const }
-              : requested
-        const id = await record(
-          {
-            mode: 'transit',
-            routes: batch,
-            preference: nextPreference,
-            directBatch: direct && !supplement,
-          },
+      const next = await searchTransit(
+        {
+          from: a,
+          to: b,
           signal,
-        )
-        if (signal.aborted) return
-        setLookupId(id)
-        setSavedAt(Date.now())
-        setReplayedAt(undefined)
-      } else if (!supplement) {
-        setLookupId(undefined)
-        setSavedAt(undefined)
-        setReplayedAt(undefined)
-      }
+          base,
+          preference: requested,
+          direct,
+          tramOnly: tramOnly && a === points[0] && b === points[1],
+          supplement: supplement && batch ? batch : undefined,
+          sample: demoMode ? choices : undefined,
+        },
+        capture,
+      )
+      if (!next || signal.aborted) return
       setPoints([a, b])
       setFields([a.name, b.name])
       setChanging(false)
-      if (supplement) {
-        setExtra(routes)
-        return
-      }
-      setDirectOnly(direct)
-      setExtra(null)
-      setResults(routes)
+      setList(next)
     } catch (e) {
       if (!signal.aborted) setError((e as Error).message)
     } finally {
@@ -652,38 +613,6 @@ export function Planner({
       return
     directions(mode, [points[0], points[1]])
   }, [points])
-  const demo = results?.[0]?.journey.source === 'demo'
-  const merged = results ? choicesWithEvidence(results, extra, history) : []
-  const ranked = results
-    ? rank(
-        merged,
-        pref,
-        demo ? DEMO_NOW : Date.now(),
-        base ? paceForService(merged, base, pace) : undefined,
-      )
-    : undefined
-  // The previous map line is still a useful reference when live predictions have gone stale.
-  const capturedBest = useMemo(
-    () =>
-      savedAt && results ? rank(results, pref, demo ? DEMO_NOW : savedAt).best?.r.journey : undefined,
-    [savedAt, results, pref, demo],
-  )
-  // Hover and keyboard preview are ephemeral. The saved trip changes only on click.
-  const [inspectId, setInspectId] = useState<string>()
-  const [inspected, setInspected] = useState<string>()
-  useEffect(() => {
-    if (!inspectId) {
-      setInspected(undefined)
-      return
-    }
-    const timer = window.setTimeout(() => setInspected(inspectId), 110)
-    return () => window.clearTimeout(timer)
-  }, [inspectId])
-  const preview =
-    ranked?.ordered.find((item) => item.r.journey.id === inspected)?.r.journey ??
-    ranked?.best?.r.journey ??
-    capturedBest ??
-    (savedAt ? ranked?.warnings[0]?.r.journey : undefined)
   // Leaving the list restores the top route, including its original departure.
   // A change in vehicle evidence need not recenter an unchanged route.
   useLayoutEffect(() => {
@@ -707,8 +636,7 @@ export function Planner({
             onClick={() => {
               invalidate()
               setTabQuery(false)
-              setExtra(null)
-              setResults(null)
+              setList(null)
               setPref(saved)
             }}
           >
@@ -731,15 +659,10 @@ export function Planner({
               from,
               to,
               next,
-              results
+              batch
                 ? {
-                    results,
-                    extra,
-                    directOnly,
+                    ...batch,
                     pref,
-                    lookupId,
-                    savedAt,
-                    replayedAt,
                     privatePicks: picks.map((p) => p.private),
                     tramOnly,
                     question: pendingQuestion ?? previousTab?.question,
@@ -846,7 +769,7 @@ export function Planner({
             item={item}
             active={base?.id === item.r.journey.id}
             best={ordered.length > 1 && best === item}
-            inspect={home ? setInspectId : undefined}
+            inspect={home ? inspect : undefined}
             onClick={() => choose(item)}
           />
         ))}

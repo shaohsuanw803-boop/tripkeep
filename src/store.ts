@@ -18,7 +18,7 @@ import { sameService } from './identity.ts'
 import { isFresh } from './utils.ts'
 import { openDB, type DBSchema, type IDBPTransaction } from 'idb'
 import { aliasKey, validateLabel, favoritePoint, decodeFavorites, type Favorite } from './favorites.ts'
-import type { Change, Journey, Point } from './types.ts'
+import type { Change, Journey, Point, Result } from './types.ts'
 import { tripState, shouldClean, type TripState, type Cleanup } from './retention.ts'
 import { parsePreference, type Preference } from './ranking.ts'
 
@@ -709,19 +709,14 @@ export async function library(now = Date.now()) {
     return true
   })
   const savedGroup = await getCompanion(tx)
-  if (
-    savedGroup &&
-    !unreadable.has(savedGroup.detour!) &&
-    (lookupExpired(savedGroup, now, cleanup) || !savedGroup.detour || !meta[savedGroup.detour])
-  )
+  const parent = savedGroup?.detour
+  const blocked = parent !== undefined && unreadable.has(parent)
+  if (savedGroup && !blocked && (lookupExpired(savedGroup, now, cleanup) || !parent || !meta[parent]))
     expired.add(savedGroup.id)
   await remove(tx, expired)
-  const companion =
-    savedGroup?.detour && unreadable.has(savedGroup.detour)
-      ? undefined
-      : expired.size
-        ? await getCompanion(tx)
-        : savedGroup
+  // Removing another saved option can unlink a group. Re-read only after a removal.
+  const remaining = expired.size ? await getCompanion(tx) : savedGroup
+  const companion = blocked ? undefined : remaining
   await tx.done
   const history = plans
     .filter((j) => !unreadable.has(j.id) && !expired.has(j.id))
@@ -750,6 +745,15 @@ export async function library(now = Date.now()) {
 }
 
 export type Library = Awaited<ReturnType<typeof library>>
+
+// A completed check can have no predicted times. Do not lose its timestamp
+// when projecting immutable journeys into results for the list and assistant.
+export function originalResults({ history, meta }: Pick<Library, 'history' | 'meta'>): Result[] {
+  return history.map((journey) => {
+    const { changes, checkedAt } = meta[journey.id]
+    return { journey, changes, checkedAt }
+  })
+}
 
 // The UI calls these only after per-trip consent. No GPS or consent flags on disk.
 export async function readAverage() {

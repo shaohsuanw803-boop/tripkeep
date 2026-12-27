@@ -10,6 +10,7 @@ import {
   follow,
   forgetAverage,
   library,
+  originalResults,
   readAverage,
   remember,
   restore,
@@ -303,7 +304,7 @@ test('a later timetable-only response clears a stale estimate before selection i
   const ticket = await secondTab.startRefresh(j.id)
   await secondTab.updateTrip(j.id, { ticket, changes: [] }, t + 3000)
   const lib = await library(t + 4000)
-  const originals = lib.history.map((journey) => ({ journey, ...lib.meta[journey.id] }))
+  const originals = originalResults(lib)
   const pending = (stamp: number) => ({
     journey: { ...j, id: 'pending', savedAt: stamp },
     changes: [{ index: 0, status: 'updated' as const, checkedAt: stamp, end: j.legs[0].end + 600000 }],

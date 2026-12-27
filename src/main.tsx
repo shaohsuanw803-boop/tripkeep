@@ -5,23 +5,17 @@ import { tr } from './language.ts'
 import { choicesWithEvidence } from './candidates.ts'
 import { time } from './utils.ts'
 import { GRACE_MS } from './retention.ts'
-import { stashForDemo, takeAfterDemo } from './drafts.ts'
+import { stashForDemo } from './drafts.ts'
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/manrope/index.css'
 import { Search, X, ChevronUp, ChevronLeft, ArrowRight } from 'lucide-react'
 import FavoritePlaces from './FavoritePlaces.tsx'
-import {
-  headlineLookup,
-  recentAddresses,
-  type Lookup,
-  type LookupDraft,
-  type CaptureLookup,
-} from './lookup.ts'
+import { headlineLookup, recentAddresses, type Lookup, type LookupDraft } from './lookup.ts'
 import { MapControls, AppMenu, ResumeTrip, ResumeLookup } from './MapControls.tsx'
 import MapView from './MapView.tsx'
 import { Settings, type Scenario } from './Settings.tsx'
-import { useFeatures, useSpeechAlerts, useRealtime, useReplay } from './useRealtime.ts'
+import { useTravelClock, useFeatures, useSpeechAlerts, useRealtime, useReplay } from './useRealtime.ts'
 import { type Provider } from './cloudContract.ts'
 import { WaitHint } from './WaitingPanel.tsx'
 import { lineLabel } from './live.ts'
@@ -38,7 +32,7 @@ import { demoResults, DEMO_NOW, demoChanges } from './demo.ts'
 import { useRefresh } from './useRefresh.ts'
 import type { Journey, Point, Change, Result } from './types.ts'
 import * as store from './store.ts'
-import { defaultPreference, serviceName, type Preference } from './ranking.ts'
+import { serviceName, type Preference } from './ranking.ts'
 import { Recent } from './Recent.tsx'
 import { TripStatus } from './TripStatus.tsx'
 import { usePace, PaceConsent, deletePace } from './Pace.tsx'
@@ -49,212 +43,41 @@ import './custom.css'
 import './passenger.css'
 import './simple.css'
 import './map-first.css'
-import { useRoadPreview, RoadSummary, type TransitView } from './RoadPreview.tsx'
+import { useRoadPreview, RoadSummary } from './RoadPreview.tsx'
+import type { TransitView } from './transitSearch.ts'
 import type { RoadMode } from './road.ts'
 import type { Favorite } from './favorites.ts'
 import { AskTrip } from './AskTrip.tsx'
 import { runAgent, goalFrom } from './agent.ts'
 import type { AgentHost } from './AgentCard.tsx'
-import { Guide, MiniIsland } from './Guide.tsx'
+import { Guide } from './Guide.tsx'
 import './v2.css'
 import './lookup.css'
 import './companion.css'
 import './live-planner.css'
 
-type Panel =
-  | 'guide'
-  | 'question'
-  | 'repeat'
-  | 'menu'
-  | 'favorites'
-  | 'history'
-  | 'settings'
-  | 'pace'
-  | 'search'
-  | 'results'
-  | 'clear'
-  | 'switch'
-type Session = store.Library
+import { startSession } from './startup.ts'
+import { Sheet, useNotice, type Panel } from './Panels.tsx'
+
 const demos = demoResults()
-// A shareable view affects the first screen only. Keep ordinary recovery on reload.
-const entryURL = new URL(window.location.href)
-const entry = entryURL.searchParams.get('view') ?? entryURL.hash.slice(1)
-const openSettings = entry === 'settings' && !demoMode
-const livePlanner = entry === 'plan' && !demoMode && !!contact
-const tramExample = entry === 'tram' || entry === 'tram58'
-const publicTram = tramExample && !demoMode && !!contact
-const showMap =
-  livePlanner ||
-  entry === 'map' ||
-  tramExample ||
-  entry === 'menu' ||
-  entry === 'history' ||
-  openSettings
-// Public examples stay local until a mode is chosen. No location or cloud access.
-function publicStopDraft(preference: Preference): Draft {
-  const points =
-    entry === 'tram58'
-      ? [
-          { name: 'Flagstaff Station/William St #7', lat: -37.81203, lon: 144.95651 },
-          { name: 'Melbourne Zoo/Royal Park #26', lat: -37.78243, lon: 144.94925 },
-        ]
-      : [
-          {
-            name: tr('Melbourne Central · Stop 8', 'Melbourne Central · 8 号站牌'),
-            lat: -37.8098,
-            lon: 144.96388,
-          },
-          {
-            name: tr('Melbourne University · Stop 1', 'Melbourne University · 1 号站牌'),
-            lat: -37.79882,
-            lon: 144.96423,
-          },
-        ]
-  return {
-    tramTrial: true,
-    fields: points.map((p) => p.name),
-    points,
-    focused: 1,
-    pref: preference,
-    saved: preference,
-    mode: 'transit',
-  }
-}
-if (showMap || entry === 'sample') {
-  entryURL.searchParams.delete('view')
-  entryURL.hash = ''
-  window.history.replaceState(null, '', entryURL)
-}
-const titles: Record<Panel, string> = {
-  guide: tr('Ask Tripkeep', '小途助手'),
-  question: tr('Ask about this trip', '问这趟'),
-  history: tr('Recent trips', '最近行程'),
-  settings: tr('Settings & privacy', '设置与隐私'),
-  pace: tr('Walking pace', '本次步速授权'),
-  repeat: tr('Plan again', '重新查路'),
-  menu: 'Tripkeep',
-  favorites: tr('Saved places', '常用地点'),
-  search: tr('Edit route', '编辑路线'),
-  results: tr('Choose a route', '选择路线'),
-  clear: demoMode ? tr('Clear demo trips?', '清空演示行程？') : tr('Clear all trips?', '清空全部行程？'),
-  switch: tr('Switch trip alerts?', '切换行程提醒？'),
-}
-
-function Sheet({
-  page,
-  close,
-  children,
-}: {
-  page: Panel
-  close: () => void
-  children: React.ReactNode
-}) {
-  const el = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const d = el.current
-    if (!d) return
-    d.showModal()
-    // Keep both ends of the recommendation inside the visible part of the map.
-    const parent = d.parentElement
-    const observer = new ResizeObserver(([entry]) => {
-      parent?.style.setProperty('--sheet-height', entry.contentRect.height + 'px')
-    })
-    observer.observe(d)
-    return () => {
-      observer.disconnect()
-      parent?.style.removeProperty('--sheet-height')
-      d.close()
-    }
-  }, [])
-  if (page === 'guide' || page === 'question')
-    return (
-      <MiniIsland title={titles[page]} close={close} trip={page === 'question'}>
-        {children}
-      </MiniIsland>
-    )
-  return (
-    <dialog
-      aria-labelledby="dialogTitle"
-      ref={el}
-      className={'sheet-' + page}
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) close()
-      }}
-    >
-      <div className="sheetInner">
-        <div className="dialogTitle">
-          <h2 id="dialogTitle">
-            {page === 'menu' && <img src="./green-cat.svg" alt="" width="30" height="30" />}
-            {titles[page]}
-            {page === 'menu' && <small>Melbourne</small>}
-          </h2>
-          <button aria-label={tr('Close', '关闭')} className="iconBtn" onClick={close}>
-            <X size={20} />
-          </button>
-        </div>
-        <div className="sheetBody">{children}</div>
-      </div>
-    </dialog>
-  )
-}
-
 type Replay = { row: Lookup; draft: Extract<LookupDraft, { mode: 'transit' }>; question?: string }
-function App({
-  initial,
-  failed,
-  demoStarted,
-}: {
-  initial: Session
-  failed: boolean
-  demoStarted: boolean
-}) {
-  const { lib, warning, failure, commit, sync } = useLibrary(initial, failed)
+function App({ start }: { start: Awaited<ReturnType<typeof startSession>> }) {
+  const { initial, failed, livePlanner } = start
+  const { lib, warning, failure, commit, sync, capture, lostPreview, past } = useLibrary(initial, failed)
   const { history, followed, favorites, lookups } = lib
   const latest = headlineLookup(lib)
   const places = React.useMemo(() => recentAddresses(lib), [lib])
   const hasEntries = !!(history.length || lookups.length)
   const [replay, setReplay] = useState<Replay>()
-  const [demoList, setDemoList] = useState<string | undefined>(
-    demoStarted || entry === 'sample'
-      ? initial.lookups.find((r) => r.mode === 'transit' && !r.detour)?.id
-      : undefined,
-  )
-  const [lostPreview, setLostPreview] = useState(false)
-  // Reserve order at request start. A response may arrive after a newer tab or a clear.
-  const capture = React.useCallback<CaptureLookup>(
-    (detour) => {
-      const reservation = store.beginLookup().catch(() => undefined)
-      return async (draft, signal) => {
-        const id = await reservation
-        if (signal.aborted) return
-        try {
-          if (!id) throw new Error('storage')
-          if (!(await store.saveLookup(id, draft, Date.now(), detour))) return
-          await sync(true)
-          setLostPreview(false)
-          return id
-        } catch {
-          setLostPreview(true)
-          failure()
-        }
-      }
-    },
-    [sync, failure],
-  )
+  const [demoList, setDemoList] = useState(start.demoList)
   const [missingLabel, setMissingLabel] = useState('')
   const showFavorites = (label = '') => {
     setMissingLabel(label)
     setPage('favorites')
   }
-  const [restored] = useState(() => takeAfterDemo(initial.selected?.id))
-  const [selected, setJ] = useState<Journey | undefined>(
-    showMap || restored.exploring || headlineLookup(initial) ? undefined : initial.selected,
-  )
+  const [selected, setJ] = useState<Journey | undefined>(start.selected)
   const [recovered, setRecovered] = useState(!!selected && !waitDemo)
-  const [editing, setEditing] = useState(
-    livePlanner || publicTram || (!selected && !showMap && !!restored.query),
-  )
+  const [editing, setEditing] = useState(start.editing)
   const home = !selected
   const [searchOrigin, setSearchOrigin] = useState<SearchOrigin>(centre)
   const { road, showRoad, closeRoad, restoreRoad } = useRoadPreview(demoMode, capture)
@@ -291,16 +114,10 @@ function App({
   const j = selected ?? demos[0].journey
   const ambiguous = React.useMemo(() => ambiguousPlaces([...history, ...lookups]), [history, lookups])
   const [fromLabel, toLabel] = endpointLabels(j.from, j.to, ambiguous)
-  const newDraft = useRef<Draft | undefined>(
-    livePlanner ? undefined : publicTram ? publicStopDraft(initial.preference) : restored.query,
-  )
-  const editDraft = useRef<Draft | undefined>(restored.edit)
+  const newDraft = useRef<Draft | undefined>(start.query)
+  const editDraft = useRef<Draft | undefined>(start.edit)
   const [editSignal, startEditing] = useState(0)
   const expectedFollow = useRef<string | null>(null)
-  const past = history.map((journey) => {
-    const { changes, checkedAt } = lib.meta[journey.id]
-    return { journey, changes, checkedAt }
-  })
   function enterDemo(view?: 'history') {
     if (!demoMode)
       stashForDemo({
@@ -321,32 +138,17 @@ function App({
     busy?: boolean
   }>()
   const serial = useRef(0)
-  const [page, setPage] = useState<Panel | undefined>(
-    openSettings
-      ? 'settings'
-      : entry === 'history'
-        ? 'history'
-        : entry === 'menu'
-          ? 'menu'
-          : demoMode &&
-              !selected &&
-              !showMap &&
-              (demoStarted || entry === 'sample' || !initial.lookups.length)
-            ? 'results'
-            : undefined,
-  )
+  const [page, setPage] = useState<Panel | undefined>(start.page)
   const [pref, setPref] = useState<Preference>(initial.preference)
   const [choices, setChoices] = useState<Result[]>(demoMode ? demos : [])
   const [directBatch, setDirectBatch] = useState(false)
   const [ask, setAsk] = useState(false)
   const [pending, setPending] = useState(false)
   const [fallback, setFallback] = useState<Record<string, Change[]>>({})
-  const [online, setOnline] = useState(navigator.onLine)
-  const [visible, setVisible] = useState(!document.hidden)
-  const [tick, setTick] = useState(Date.now()),
-    [focus, setFocus] = useState<Point>(),
-    [mapExpanded, setMapExpanded] = useState(false)
-  const [toast, setToast] = useState('')
+  const { online, visible, tick } = useTravelClock()
+  const [focus, setFocus] = useState<Point>()
+  const [mapExpanded, setMapExpanded] = useState(false)
+  const { toast, message, dismiss } = useNotice()
   const close = () => {
     setPage(undefined)
     setConfirmedIndex(undefined)
@@ -354,7 +156,6 @@ function App({
   const session = usePace(message, failure, close)
   const { pace: currentPace, measuring, allowed, resetPace } = session
   const seen = useRef(new Set<string>())
-  const timer = useRef<number | undefined>(undefined)
   const scroll = useRef<HTMLDivElement>(null)
   const dragStart = useRef<number | undefined>(undefined)
   const ignoreClick = useRef(false)
@@ -418,29 +219,6 @@ function App({
           : 'normal'
   const followedJourney = history.find((h) => h.id === followed)
   const prev = useRef(lib)
-  function message(t: string) {
-    clearTimeout(timer.current)
-    setToast(t)
-    timer.current = window.setTimeout(() => setToast(''), 4200)
-  }
-  useEffect(() => {
-    const online = () => setOnline(navigator.onLine)
-    window.addEventListener('online', online)
-    window.addEventListener('offline', online)
-    const onShow = () => {
-      setVisible(!document.hidden)
-      setTick(Date.now())
-    }
-    document.addEventListener('visibilitychange', onShow)
-    const clock = window.setInterval(() => setTick(Date.now()), 15000)
-    return () => {
-      window.removeEventListener('online', online)
-      window.removeEventListener('offline', online)
-      document.removeEventListener('visibilitychange', onShow)
-      clearInterval(clock)
-      clearTimeout(timer.current)
-    }
-  }, [])
   // A background tab can delete a trip. Drop any pending refresh and all old candidates.
   useEffect(() => {
     const gone = prev.current.lookups.filter((r) => !lookups.some((n) => n.id === r.id))
@@ -492,8 +270,7 @@ function App({
   }, [lib])
   function cancelPending() {
     cancel()
-    clearTimeout(timer.current)
-    setToast('')
+    dismiss()
   }
   function navigate(next: Journey, all?: Result[], preference?: Preference, direct?: boolean) {
     cancelPending()
@@ -1300,9 +1077,7 @@ function App({
                                 {tr('Original trip', '返回原行程')}
                               </button>
                               {followed === replaced.id && (
-                                <span role="status">
-                                  {tr('Alerts paused here', '原行程提醒已暂停')}
-                                </span>
+                                <span role="status">{tr('Alerts paused here', '原行程提醒已暂停')}</span>
                               )}
                             </div>
                           )}
@@ -1577,7 +1352,7 @@ function App({
         {toast && !page && (
           <div className="toast" role="alert">
             <span>{toast}</span>
-            <button aria-label={tr('Dismiss', '关闭提示')} onClick={() => setToast('')}>
+            <button aria-label={tr('Dismiss', '关闭提示')} onClick={dismiss}>
               <X size={16} />
             </button>
           </div>
@@ -1588,55 +1363,7 @@ function App({
 }
 
 async function mount() {
-  let initial: Session = {
-      history: [],
-      unreadable: 0,
-      lookups: [],
-      companion: undefined,
-      favorites: [],
-      recentEnabled: false,
-      recentIds: [],
-      meta: {},
-      cleanup: 'daily',
-      preference: defaultPreference,
-      followed: undefined,
-      selected: undefined,
-      expired: [],
-    },
-    failed = false,
-    demoStarted = false
-  try {
-    initial = await store.library()
-    if (waitDemo) {
-      const sample = demos[0]
-      await store.remember(sample.journey, sample.changes)
-      await store.follow(sample.journey.id)
-      initial = await store.library()
-    }
-    // The empty history link is an explicit request for a sample. A plain reload
-    // after clearing demo data must leave the empty history alone.
-    const exampleRequested = entry === 'history' || entry === 'sample'
-    if (
-      demoMode &&
-      (!showMap || exampleRequested) &&
-      !initial.selected &&
-      !initial.lookups.length &&
-      ((await store.firstDemoList()) || exampleRequested)
-    ) {
-      const id = await store.beginLookup()
-      demoStarted = await store.saveLookup(id, {
-        mode: 'transit',
-        routes: demos,
-        preference: initial.preference,
-        directBatch: false,
-      })
-      initial = await store.library()
-    }
-  } catch {
-    failed = true
-  }
-  createRoot(document.getElementById('root')!).render(
-    <App initial={initial} failed={failed} demoStarted={demoStarted} />,
-  )
+  const start = await startSession(demos, !!contact)
+  createRoot(document.getElementById('root')!).render(<App start={start} />)
 }
 void mount()

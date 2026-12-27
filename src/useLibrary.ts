@@ -1,7 +1,7 @@
 import { scoped } from './scope.ts'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { library, type Library } from './store.ts'
-import { lookupExpired } from './lookup.ts'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { library, originalResults, beginLookup, saveLookup, type Library } from './store.ts'
+import { lookupExpired, type CaptureLookup } from './lookup.ts'
 import { shouldClean } from './retention.ts'
 
 // Other tabs receive invalidation only. Trips, locations and metrics never enter a message.
@@ -68,5 +68,28 @@ export function useLibrary(initial: Library, failed: boolean) {
     },
     [sync],
   )
-  return { lib, warning, failure, commit, sync }
+  const [lostPreview, setLostPreview] = useState(false)
+  // Reserve order at request start. A response may arrive after a newer tab or a clear.
+  const capture = useCallback<CaptureLookup>(
+    (detour) => {
+      const reservation = beginLookup().catch(() => undefined)
+      return async (draft, signal) => {
+        const id = await reservation
+        if (signal.aborted) return
+        try {
+          if (!id) throw new Error('storage')
+          if (!(await saveLookup(id, draft, Date.now(), detour))) return
+          await sync(true)
+          setLostPreview(false)
+          return id
+        } catch {
+          setLostPreview(true)
+          failure()
+        }
+      }
+    },
+    [sync, failure],
+  )
+  const past = useMemo(() => originalResults(lib), [lib])
+  return { lib, warning, failure, commit, sync, capture, lostPreview, past }
 }

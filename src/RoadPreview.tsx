@@ -6,24 +6,11 @@ import type { CaptureLookup, Lookup } from './lookup.ts'
 import { historyPoint, endpointLabels } from './places.ts'
 import { day, time } from './utils.ts'
 import { roadSample } from './roadSamples.ts'
-import type { Point, Result } from './types.ts'
-import type { Preference } from './ranking.ts'
+import type { Point } from './types.ts'
+import type { TransitView } from './transitSearch.ts'
 import './road-preview.css'
 
 export type TravelMode = 'transit' | RoadMode
-// An open result list belongs to this comparison, not to a persisted road trip.
-export type TransitView = {
-  results: Result[]
-  extra: Result[] | null
-  directOnly: boolean
-  pref: Preference
-  lookupId?: string
-  savedAt?: number
-  replayedAt?: number
-  privatePicks: boolean[]
-  tramOnly: boolean
-  question?: string
-}
 export type RoadPreview = {
   transit?: TransitView
   from: Point
