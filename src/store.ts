@@ -6,6 +6,7 @@ import {
   limit,
   lookupExpired,
   sameLookup,
+  sameDepartures,
   endpoints,
   type LookupDraft,
   type Lookup,
@@ -166,7 +167,22 @@ export async function saveLookup(id: string, raw: LookupDraft, now = Date.now(),
   }
   const row = describeLookup(id, data, now, await nextView(tx), detour)
   const existing = await getIndex(tx)
-  const keep = [row, ...existing.filter((r) => !sameLookup(r, row))].slice(0, limit)
+  // Store at most one earlier, genuinely different transit batch. Keep the
+  // existing global cap and order, and do not duplicate payloads in the index.
+  const keep = [row]
+  let compare = !detour && data.mode === 'transit'
+  for (const prior of existing) {
+    if (keep.length === limit) break
+    if (!sameLookup(prior, row)) {
+      keep.push(prior)
+      continue
+    }
+    if (!compare || data.mode !== 'transit') continue
+    const old = decodeLookup(parse(await state.get(payloadKey(prior.id))))
+    if (old?.mode !== 'transit' || sameDepartures(old.routes, data.routes)) continue
+    keep.push(prior)
+    compare = false
+  }
   for (const other of existing) if (!keep.includes(other)) await state.delete(payloadKey(other.id))
   await state.put(JSON.stringify(data), payloadKey(row.id))
   await saveIndex(tx, keep)

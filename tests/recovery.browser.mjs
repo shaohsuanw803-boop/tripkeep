@@ -122,6 +122,45 @@ export async function checkRecovery(browser, origin) {
     await p.waitForFunction(() => navigator.serviceWorker.controller !== null)
     return { ctx, p, tap, ask, calls, submit, recent, close, locationRequests }
   }
+  // Dismiss only the search. Never auto-open a trip or ask for a location.
+  {
+    const { p, ctx, tap, submit, calls, locationRequests, close } = await fixture({ all: true })
+    try {
+      await submit()
+      await p.locator('.routeRow').filter({ hasText: '电车 22' }).click()
+      await tap('开启这趟提醒')
+      const following = p.getByRole('button', { name: '关闭这趟提醒', exact: true })
+      await following.waitFor()
+      await tap('返回地图')
+      await p.locator('.resumeCard').waitFor()
+      await p.clock.setFixedTime(new Date(now + 60000))
+      await submit()
+      await tap('返回地图')
+      await tap('收起上次查询提示')
+      await p.locator('.hideLookup').waitFor({ state: 'detached' })
+      const before = calls.length
+      await ctx.setOffline(true)
+      await p.reload()
+      await p.locator('.startSearch').waitFor()
+      const resume = p.getByRole('button', { name: '继续已关注行程', exact: true })
+      assert.equal(
+        await resume.count(),
+        1,
+        'a dismissed search must leave a way back to the followed trip',
+      )
+      assert.equal(await p.locator('.resumeLookup,.journeyTimeline').count(), 0)
+      await resume.click()
+      await following.waitFor()
+      await p.locator('.fullSteps > summary').click()
+      const tags = p.locator('.journeyTimeline .lineChip')
+      await tags.first().waitFor()
+      assert.deepEqual(await tags.allInnerTexts(), ['11', '22'])
+      assert.equal(calls.length, before, 'offline recovery must not replan or request an update')
+      assert.deepEqual(locationRequests, [])
+    } finally {
+      await close()
+    }
+  }
   // A preview, not a chosen service. No navigation button, sign-in or GPS granted.
   {
     const { p, ctx, tap, submit, calls, recent, close, locationRequests } = await fixture({ all: true })

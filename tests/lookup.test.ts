@@ -253,3 +253,73 @@ test('selecting a second service in the same group keeps the third available off
   await store.forgetTrips([two.journey.id])
   assert.equal((await store.library(stamp + 8)).companion, undefined)
 })
+
+test('replanning keeps one distinct previous service set, ignoring order, forecasts and generated IDs', async () => {
+  const first = await save(transit)
+  const later = { ...transit, routes: [routes[1]] }
+  const second = await save(later, stamp + 360000)
+  const ids = async () => (await store.library(stamp + 400000)).lookups.map((r) => r.id)
+  assert.deepEqual(
+    await ids(),
+    [second, first],
+    'the passenger can still open the first batch after a replan',
+  )
+  const original = await store.loadLookup(first, stamp + 370000)
+  assert.ok(original?.mode === 'transit')
+  assert.deepEqual(
+    original.routes.map((r) => r.journey.id),
+    routes.map((r) => r.journey.id),
+  )
+  const sameServices = {
+    ...transit,
+    routes: routes
+      .slice()
+      .reverse()
+      .map((r, n) => ({
+        journey: { ...r.journey, id: 'new-' + n, savedAt: stamp + 379000 },
+        changes: [],
+      })),
+  }
+  const third = await save(sameServices, stamp + 380000)
+  assert.deepEqual(await ids(), [third, second])
+  assert.equal(await store.loadLookup(first, stamp + 380001), undefined)
+  const duplicate = await save(transit, stamp + 390000)
+  assert.deepEqual(await ids(), [duplicate, second])
+  const fourth = await save({ ...transit, routes: [routes[0]] }, stamp + 395000)
+  assert.deepEqual(await ids(), [fourth, duplicate])
+  assert.equal(await store.loadLookup(second, stamp + 395001), undefined)
+  await store.forgetTrips([duplicate])
+  assert.deepEqual(await ids(), [fourth])
+  await store.clearTrips()
+  assert.deepEqual(await ids(), [])
+})
+
+test('a new forecast overwrites the same departure, but another departure on that line survives', async () => {
+  const trip = routes[1]
+  const first = await save({ ...transit, routes: [trip] })
+  const index = trip.journey.legs.findIndex((leg) => leg.mode !== 'walk')
+  const update = {
+    index,
+    checkedAt: stamp + 1000,
+    status: 'updated' as const,
+    end: trip.journey.legs[index].end + 60000,
+  }
+  const next = await save({ ...transit, routes: [{ ...trip, changes: [update] }] }, stamp + 1000)
+  assert.equal(await store.loadLookup(first, stamp + 2000), undefined)
+  const following = structuredClone(trip)
+  following.journey.id = 'next-departure'
+  for (const leg of following.journey.legs) {
+    leg.start += 600000
+    leg.end += 600000
+  }
+  const last = await save({ ...transit, routes: [following] }, stamp + 3000)
+  assert.deepEqual(
+    (await store.library(stamp + 4000)).lookups.map((row) => row.id),
+    [last, next],
+  )
+  await store.hideLookup(last)
+  const stillThere = await store.loadLookup(next, stamp + 5000)
+  assert.ok(stillThere?.mode === 'transit')
+  assert.deepEqual(stillThere.routes[0].changes, [update])
+  assert.equal((await store.library(stamp + 3 * 3600000)).lookups.length, 0)
+})

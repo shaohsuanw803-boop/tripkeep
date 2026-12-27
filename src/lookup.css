@@ -1,5 +1,5 @@
 /* A single, address-free return action. Never interrupts a map gesture or dictation. */
-.resumeLookup {
+.quickResume {
   position: absolute;
   z-index: 4;
   bottom: calc(66px + env(safe-area-inset-bottom));
@@ -15,7 +15,7 @@
   pointer-events: auto;
   overflow: hidden;
 }
-.app .resumeLookup button {
+.app .quickResume button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -23,7 +23,7 @@
   background: transparent;
   color: inherit;
 }
-.app .resumeLookup button:focus-visible {
+.app .quickResume button:focus-visible {
   outline: 2px solid #37714a;
   outline-offset: -3px;
   border-radius: 24px;
@@ -47,7 +47,7 @@
   color: #11613e;
   flex: none;
 }
-.app .resumeLookup .hideLookup {
+.app .quickResume .hideLookup {
   width: 44px;
   color: #435249;
   flex: none;
@@ -62,7 +62,7 @@
   height: 16px;
   background: #dae3da;
 }
-.resumeLookup button:hover {
+.quickResume button:hover {
   background: #f2f8ed;
 }
 .replayInfo {
@@ -106,7 +106,7 @@
   }
 }
 @media (max-width: 340px) {
-  .app.landing .mapRegion:has(.resumeLookup) .mapTools {
+  .app.landing .mapRegion:has(.quickResume) .mapTools {
     bottom: calc(128px + env(safe-area-inset-bottom));
   }
 }

@@ -21,7 +21,7 @@ import { DEMO_NOW } from './demo.ts'
 import { firstDeparture } from './boarding.ts'
 import { shouldClean, type Cleanup } from './retention.ts'
 import { type Library, RetentionConflict } from './store.ts'
-import { lookupLabel, lookupTime, type Lookup } from './lookup.ts'
+import { lookupLabel, lookupTime, sameLookup, type Lookup } from './lookup.ts'
 import { type TripState } from './retention.ts'
 import type { Journey } from './types.ts'
 
@@ -323,6 +323,7 @@ export function Recent({
       {rows.map((j) => {
         if (!('legs' in j)) {
           const checked = editing && chosen.has(j.id)
+          const previous = lookups.some((row) => row.viewOrder > j.viewOrder && sameLookup(row, j))
           const Icon = j.mode === 'car' ? CarFront : j.mode === 'walk' ? Footprints : History
           return (
             <article key={j.id} className={'recentRow lookupRow' + (checked ? ' checked' : '')}>
@@ -347,6 +348,7 @@ export function Recent({
                       ? lookupTime(j.opened, Date.now()) + tr(' search', '查过')
                       : day(j.opened) + ' ' + time(j.opened)}{' '}
                     · {lookupLabel(j.mode)}
+                    {previous && tr(' · Earlier', ' · 上一次')}
                   </strong>
                   <span className="tripMeta">{endpointLabels(j.from, j.to, ambiguous).join(' → ')}</span>
                 </span>

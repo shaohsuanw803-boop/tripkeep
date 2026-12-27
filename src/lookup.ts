@@ -127,6 +127,28 @@ export function lookupExpired(row: Lookup, now: number, mode: Cleanup) {
 export function sameLookup(a: Lookup, b: Lookup) {
   return a.mode === b.mode && a.detour === b.detour && samePoint(a.from, b.from) && samePoint(a.to, b.to)
 }
+// For history grouping only. This is not the identity check that authorises
+// live forecasts. Ignore the response order, walking estimates and request IDs.
+export function sameDepartures(a: Result[], b: Result[]) {
+  const stop = (point: Point) => point.id || [point.lat, point.lon]
+  const service = ({ journey }: Result) =>
+    JSON.stringify(
+      journey.legs
+        .filter((leg) => leg.mode !== 'walk')
+        .map((leg) => [
+          leg.mode,
+          leg.route,
+          leg.tripId,
+          leg.start,
+          leg.end,
+          stop(leg.from),
+          stop(leg.to),
+        ]),
+    )
+  const left = new Set(a.map(service)),
+    right = new Set(b.map(service))
+  return left.size === right.size && [...left].every((key) => right.has(key))
+}
 type History = Pick<Library, 'lookups' | 'history' | 'meta'>
 export function headlineLookup(lib: History) {
   const latest = lib.lookups.find((item) => !item.detour)

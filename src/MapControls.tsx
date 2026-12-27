@@ -2,6 +2,7 @@ import { CatAvatar } from './CatAvatar.tsx'
 import { tr, language } from './language.ts'
 import {
   ArrowLeft,
+  Bookmark,
   X,
   Star,
   ChevronRight,
@@ -201,6 +202,20 @@ export function ResumeTrip({
   )
 }
 
+// A dismissed search stays hidden. This action names no address and never
+// suggests that background monitoring is active while the map is open.
+export function ResumeFollowed({ open }: { open: () => void }) {
+  return (
+    <div className="quickResume resumeFollowed">
+      <button type="button" className="continueLookup" onClick={open}>
+        <Bookmark size={16} aria-hidden />
+        <span>{tr('Resume followed trip', '继续已关注行程')}</span>
+        <ChevronRight size={16} aria-hidden />
+      </button>
+    </div>
+  )
+}
+
 export function ResumeLookup({
   row,
   now,
@@ -213,7 +228,7 @@ export function ResumeLookup({
   hide: () => void
 }) {
   return (
-    <section aria-label={tr('Last search', '上次查询')} className="resumeLookup">
+    <section aria-label={tr('Last search', '上次查询')} className="quickResume resumeLookup">
       <button type="button" className="continueLookup" onClick={open}>
         <History size={17} aria-hidden />
         <span>

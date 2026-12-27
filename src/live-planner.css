@@ -114,7 +114,7 @@
 .map:has(.pinActions) :is(.landmark, .poiChoice, .myDot, .mapMatch, .startTag, .endTag) {
   visibility: hidden;
 }
-.mapRegion:has(.pinActions) :is(.resumeNote, .resumeLookup, .resumeCard, .mapSignature) {
+.mapRegion:has(.pinActions) :is(.resumeNote, .quickResume, .resumeCard, .mapSignature) {
   visibility: hidden;
 }
 .map .mapMatch,

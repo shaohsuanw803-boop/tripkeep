@@ -12,7 +12,7 @@ import '@fontsource-variable/manrope/index.css'
 import { Search, X, ChevronUp, ChevronLeft, ArrowRight } from 'lucide-react'
 import FavoritePlaces from './FavoritePlaces.tsx'
 import { headlineLookup, recentAddresses, type Lookup, type LookupDraft } from './lookup.ts'
-import { MapControls, AppMenu, ResumeTrip, ResumeLookup } from './MapControls.tsx'
+import { MapControls, AppMenu, ResumeTrip, ResumeFollowed, ResumeLookup } from './MapControls.tsx'
 import MapView from './MapView.tsx'
 import { Settings, type Scenario } from './Settings.tsx'
 import { useTravelClock, useFeatures, useSpeechAlerts, useRealtime, useReplay } from './useRealtime.ts'
@@ -218,6 +218,14 @@ function App({ start }: { start: Awaited<ReturnType<typeof startSession>> }) {
           ? 'delay'
           : 'normal'
   const followedJourney = history.find((h) => h.id === followed)
+  const resumeFollowed =
+    landing &&
+    !page &&
+    latest?.dismissed &&
+    followedJourney &&
+    now < lib.meta[followedJourney.id].lastArrival
+      ? followedJourney
+      : undefined
   const prev = useRef(lib)
   // A background tab can delete a trip. Drop any pending refresh and all old candidates.
   useEffect(() => {
@@ -873,6 +881,7 @@ function App({ start }: { start: Awaited<ReturnType<typeof startSession>> }) {
                 hide={() => void commit(store.hideLookup(latest.id)).catch(failure)}
               />
             )}
+            {resumeFollowed && <ResumeFollowed open={() => void openHistory(resumeFollowed)} />}
             {landing && !page && !latest && past[0] && (
               <ResumeTrip
                 item={past[0]}
