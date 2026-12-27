@@ -11,10 +11,11 @@ import {
   type LookupDraft,
   type Lookup,
 } from './lookup.ts'
+import { reserveSearch, acceptSearch } from './lookupOrder.ts'
 import { readablePlan, validChanges } from './records.ts'
 import { databaseName, belongsHere } from './scope.ts'
 import { readConsent, reconcileChoices } from './placeConsent.ts'
-import { newerEvidence } from './candidates.ts'
+import { newerEvidence, reconcilePreviews } from './candidates.ts'
 import { sameService } from './identity.ts'
 import { isFresh } from './utils.ts'
 import { openDB, type DBSchema, type IDBPTransaction } from 'idb'
@@ -40,21 +41,36 @@ const db = () =>
     },
   }))
 
-// Read keys and values in the same transaction. A broken row must never mask
-// healthy ones, be treated as a different journey or be silently deleted.
-async function scanPlans(store: {
-  getAll(): Promise<StoredJourney[]>
-  getAllKeys(): Promise<string[]>
-}) {
+type Snapshot = Write | IDBPTransaction<LocalDB, ['plans', 'state'], 'readonly'>
+
+// Old installs may be missing metadata. An invalid record, on the other hand,
+// cannot own an alert or absorb a valid selection for the same service.
+async function savedTrip(tx: Snapshot, id: string, value?: StoredJourney) {
+  const plan = value === undefined ? await tx.objectStore('plans').get(id) : value
+  if (!readablePlan(plan, id)) return
+  const raw = await tx.objectStore('state').get(metaKey(id))
+  const meta = metadata(raw)
+  if (raw !== undefined && (!meta || meta.changes.some((c) => c.index >= plan.legs.length))) return
+  return { plan, meta }
+}
+
+// Read keys and values together. Keep invalid data on disk for recovery.
+async function scanPlans(tx: Snapshot) {
+  const store = tx.objectStore('plans')
   const [rows, keys] = await Promise.all([store.getAll(), store.getAllKeys()])
   const unreadable = new Set<string>()
-  const plans = rows.filter((row, i) => {
-    if (row && (row.source === 'demo' || row.source === 'live') && !belongsHere(row)) return false
-    if (readablePlan(row, keys[i])) return true
-    unreadable.add(keys[i])
-    return false
-  })
-  return { plans, unreadable }
+  const metadataById = new Map<string, TripState>()
+  const checked = await Promise.all(
+    rows.map(async (row, i) => {
+      if (row && (row.source === 'demo' || row.source === 'live') && !belongsHere(row)) return
+      const item = await savedTrip(tx, keys[i], row)
+      if (!item) unreadable.add(keys[i])
+      else if (item.meta) metadataById.set(keys[i], item.meta)
+      return item?.plan
+    }),
+  )
+  const plans = checked.filter((item): item is StoredJourney => item !== undefined)
+  return { plans, unreadable, metadataById }
 }
 
 type Write = IDBPTransaction<LocalDB, ['plans', 'state'], 'readwrite'>
@@ -90,13 +106,11 @@ async function getCompanion(tx: Write) {
   const group = decodeIndex([parse(await tx.objectStore('state').get(companionKey))]).at(0)
   return group?.detour && group.mode === 'transit' ? group : undefined
 }
-async function isAvailable(tx: Write, id: string, journey: Journey) {
-  if (!(await getIndex(tx)).some((r) => r.id === id) && (await getCompanion(tx))?.id !== id) return false
+async function lookupResult(tx: Write, id: string, journey: Journey) {
+  if (!(await getIndex(tx)).some((r) => r.id === id) && (await getCompanion(tx))?.id !== id) return
   const draft = decodeLookup(parse(await tx.objectStore('state').get(payloadKey(id))))
-  return (
-    draft?.mode === 'transit' &&
-    draft.routes.some((r) => r.journey.id === journey.id || sameService(r.journey, journey))
-  )
+  if (draft?.mode === 'transit')
+    return draft.routes.find((r) => r.journey.id === journey.id || sameService(r.journey, journey))
 }
 async function unlink(tx: Write, group: Lookup) {
   const state = tx.objectStore('state')
@@ -107,7 +121,7 @@ async function consume(tx: Write, lookupId: string, owner: string) {
   const state = tx.objectStore('state')
   const row = (await getIndex(tx)).find((x) => x.id === lookupId)
   if (!row) {
-    // isAvailable has already verified that the selection belongs to the group.
+    // lookupResult has already verified that the selection belongs to the group.
     const group = await getCompanion(tx)
     if (group?.id === lookupId)
       await state.put(JSON.stringify({ ...group, detour: owner }), companionKey)
@@ -149,19 +163,21 @@ async function nextView(tx: Write) {
 }
 export class LookupGone extends Error {}
 export async function beginLookup() {
-  const id = 'preview-' + crypto.randomUUID()
-  await (await db()).put('state', id, lookupTicket)
+  const tx = (await db()).transaction('state', 'readwrite')
+  const { id, next } = reserveSearch(parse(await tx.store.get(lookupTicket)))
+  await tx.store.put(JSON.stringify(next), lookupTicket)
+  await tx.done
   return id
 }
 // A one-option preview is redundant only while that exact service is
 // readable as a selected trip. Missing metadata should favour recovery.
 async function alreadySaved(tx: Write, journey: Journey, now: number) {
-  const { plans } = await scanPlans(tx.objectStore('plans'))
+  const { plans, metadataById } = await scanPlans(tx)
   const match = plans.find((item) => item.id === journey.id || sameService(item, journey))
   if (!match) return false
   const state = tx.objectStore('state')
-  const saved = metadata(await state.get(metaKey(match.id)))
-  if (!saved || saved.changes.some((change) => change.index >= match.legs.length)) return false
+  const saved = metadataById.get(match.id)
+  if (!saved) return false
   const cleanup = (await state.get(cleanupKey)) === 'manual' ? 'manual' : 'daily'
   return !shouldClean(saved, now, cleanup)
 }
@@ -171,10 +187,8 @@ export async function saveLookup(id: string, raw: LookupDraft, now = Date.now(),
   if (!data || !Number.isSafeInteger(now) || now < 0) return false
   const tx = await transaction(),
     state = tx.objectStore('state')
-  if (
-    (await state.get(lookupTicket)) !== id ||
-    (detour && !(await tx.objectStore('plans').getKey(detour)))
-  ) {
+  const accepted = acceptSearch(parse(await state.get(lookupTicket)), id)
+  if (!accepted || (detour && !(await tx.objectStore('plans').getKey(detour)))) {
     await tx.done
     return false
   }
@@ -194,13 +208,17 @@ export async function saveLookup(id: string, raw: LookupDraft, now = Date.now(),
     const old = decodeLookup(parse(await state.get(payloadKey(prior.id))))
     if (old?.mode !== 'transit' || sameDepartures(old.routes, data.routes)) continue
     if (old.routes.length === 1 && (await alreadySaved(tx, old.routes[0].journey, now))) continue
+    const reconciled = reconcilePreviews(old.routes, data.routes, now)
+    if (reconciled.some((route, i) => route !== old.routes[i]))
+      await state.put(JSON.stringify({ ...old, routes: reconciled }), payloadKey(prior.id))
     keep.push(prior)
     compare = false
   }
   for (const other of existing) if (!keep.includes(other)) await state.delete(payloadKey(other.id))
   await state.put(JSON.stringify(data), payloadKey(row.id))
   await saveIndex(tx, keep)
-  await state.delete(lookupTicket)
+  if (accepted.written === accepted.started) await state.delete(lookupTicket)
+  else await state.put(JSON.stringify(accepted), lookupTicket)
   await tx.done
   return true
 }
@@ -284,7 +302,7 @@ export async function firstDemoList() {
 export async function restore() {
   const tx = (await db()).transaction(['plans', 'state'])
   const [{ plans }, last, followed] = await Promise.all([
-    scanPlans(tx.objectStore('plans')),
+    scanPlans(tx),
     tx.objectStore('state').get('last'),
     tx.objectStore('state').get('followed'),
   ])
@@ -310,39 +328,53 @@ export async function remember(
   const tx = await transaction()
   const plans = tx.objectStore('plans'),
     state = tx.objectStore('state')
-  if (lookupId && !(await isAvailable(tx, lookupId, journey))) {
+  const snapshot = lookupId ? await lookupResult(tx, lookupId, journey) : undefined
+  if (lookupId && !snapshot) {
     await tx.done
     throw new LookupGone()
   }
   // Match while holding the write transaction. Two tabs choosing the same departure
   // cannot create two records, and a different service never inherits the reminder.
-  if (journey.replaces && !readablePlan(await plans.get(journey.replaces), journey.replaces)) {
+  if (journey.replaces && !(await savedTrip(tx, journey.replaces))) {
     await tx.done
     throw new LookupGone()
   }
   let old = await plans.get(journey.id)
-  if (old !== undefined && !readablePlan(old, journey.id)) {
+  if (old !== undefined && !(await savedTrip(tx, journey.id, old))) {
     await tx.done
     throw new LookupGone()
   }
   if (!old && journey.source === 'live')
-    old = (await scanPlans(plans)).plans.find((j) => sameService(j, journey))
+    old = (await scanPlans(tx)).plans.find((j) => sameService(j, journey))
   if (requiredId && old?.id !== requiredId) {
     await tx.done
     throw new LookupGone()
   }
+  // Reuse the original timetable when the passenger has already saved
+  // the alternative. The return target belongs to this switch, not that search.
+  if (old && journey.replaces && old.id !== journey.replaces && old.replaces !== journey.replaces) {
+    old = { ...old, replaces: journey.replaces }
+    await plans.put(old, old.id)
+  }
   const selected = old ? readJourney(old) : journey
   if (!old) await plans.add({ ...selected, platformSchema: 2 }, selected.id)
   const before = metadata(await state.get(metaKey(selected.id)))
-  let incoming = changes
+  // The caller may have been displaying this search in another tab since
+  // before its evidence changed. Read the latest check under the same lock.
+  const revised =
+    snapshot?.checkedAt && snapshot.checkedAt <= now
+      ? newerEvidence({ journey, changes: changes ?? [] }, snapshot)
+      : undefined
+  let incoming = revised?.changes ?? changes
   let observedAt = now
-  if (old && old.source === 'live' && changes) {
+  if (!old && revised) await state.put(String(revised.at), checkedKey(selected.id))
+  if (old && old.source === 'live' && incoming) {
     const prior = {
       journey: selected,
       changes: before?.changes ?? [],
       checkedAt: readCheck(await state.get(checkedKey(old.id))),
     }
-    const update = newerEvidence(prior, { journey, changes })
+    const update = newerEvidence(prior, { journey, changes: incoming, checkedAt: revised?.at })
     if (!update || update.at > now) incoming = undefined
     else {
       const { at } = update
@@ -371,13 +403,12 @@ async function markViewed(tx: Write, id: string, meta: TripState) {
 
 export async function selectExisting(id: string, lookupId?: string) {
   const tx = await transaction()
-  const j = await tx.objectStore('plans').get(id)
-  if (!readablePlan(j, id) || (lookupId && !(await isAvailable(tx, lookupId, j)))) {
+  const record = await savedTrip(tx, id)
+  if (!record || (lookupId && !(await lookupResult(tx, lookupId, record.plan)))) {
     await tx.done
     return false
   }
-  const before = metadata(await tx.objectStore('state').get(metaKey(id)))
-  await markViewed(tx, id, before ?? tripState(j, Date.now()))
+  await markViewed(tx, id, record.meta ?? tripState(record.plan, Date.now()))
   if (lookupId) await consume(tx, lookupId, id)
   await tx.done
   return true
@@ -387,15 +418,13 @@ export async function follow(id?: string, onlyIf?: string | null) {
   const tx = await transaction()
   const state = tx.objectStore('state')
   const current = await state.get('followed')
-  const previous = current ? await tx.objectStore('plans').get(current) : undefined
-  // An old 0.2 demo pointer is invisible in passenger mode and must not block first use.
-  const visible = current && readablePlan(previous, current) ? current : null
+  // Match the same readable records the history screen can show.
+  const visible = current && (await savedTrip(tx, current)) ? current : null
   if (onlyIf !== undefined && visible !== onlyIf) {
     await tx.done
     return false
   }
-  const next = id ? await tx.objectStore('plans').get(id) : undefined
-  if (id && !readablePlan(next, id)) {
+  if (id && !(await savedTrip(tx, id))) {
     await tx.done
     return false
   }
@@ -490,7 +519,7 @@ export async function startRefresh(id: string) {
   const startedAt = Date.now()
   const tx = await transaction(),
     state = tx.objectStore('state')
-  if (!readablePlan(await tx.objectStore('plans').get(id), id)) {
+  if (!(await savedTrip(tx, id))) {
     await tx.done
     return
   }
@@ -509,11 +538,12 @@ export async function updateTrip(
 ) {
   const tx = await transaction(),
     state = tx.objectStore('state')
-  const j = await tx.objectStore('plans').get(id)
-  if (!readablePlan(j, id)) {
+  const record = await savedTrip(tx, id)
+  if (!record) {
     await tx.done
     return
   }
+  const { plan: j, meta: before } = record
   if ('ticket' in change && change.ticket !== undefined) {
     if ((await state.get(requestKey(id))) !== change.ticket) {
       await tx.done
@@ -526,7 +556,6 @@ export async function updateTrip(
       return
     }
   }
-  const before = metadata(await state.get(metaKey(id)))
   if (j.source === 'live' && 'changes' in change) await state.put(String(now), checkedKey(id))
   const meta = tripState(readJourney(j), now, before, 'changes' in change ? change.changes : undefined)
   if ('pinned' in change) {
@@ -557,11 +586,8 @@ export async function setCleanup(mode: Cleanup, approved: string[] = [], now = D
     state = tx.objectStore('state')
   if (mode === 'daily') {
     const due = new Set<string>()
-    for (const j of (await scanPlans(tx.objectStore('plans'))).plans) {
-      const id = j.id
-      const m = metadata(await state.get(metaKey(id)))
-      if (m && shouldClean(m, now, mode)) due.add(id)
-    }
+    const { metadataById } = await scanPlans(tx)
+    for (const [id, meta] of metadataById) if (shouldClean(meta, now, mode)) due.add(id)
     for (const row of await getIndex(tx)) if (lookupExpired(row, now, mode)) due.add(row.id)
     if ([...due].some((id) => !approved.includes(id))) {
       await tx.done
@@ -691,17 +717,25 @@ export async function deleteFavorite(previous: Favorite): Promise<void> {
 export async function library(now = Date.now()) {
   const tx = await transaction(),
     state = tx.objectStore('state')
-  const [{ plans, unreadable }, last, followed, mode, rawPref, rawFavorites, rawRecent, rows] =
-    await Promise.all([
-      scanPlans(tx.objectStore('plans')),
-      state.get('last'),
-      state.get('followed'),
-      state.get(cleanupKey),
-      state.get(preferenceKey),
-      state.get(favoritesKey),
-      state.get(recentKey),
-      getIndex(tx),
-    ])
+  const [
+    { plans, unreadable, metadataById },
+    last,
+    followed,
+    mode,
+    rawPref,
+    rawFavorites,
+    rawRecent,
+    rows,
+  ] = await Promise.all([
+    scanPlans(tx),
+    state.get('last'),
+    state.get('followed'),
+    state.get(cleanupKey),
+    state.get(preferenceKey),
+    state.get(favoritesKey),
+    state.get(recentKey),
+    getIndex(tx),
+  ])
   const favorites = decodeFavorites(rawFavorites)
   const consent = readConsent(parse(rawRecent))
   const recent = consent && reconcileChoices(consent, favorites, now)
@@ -714,12 +748,7 @@ export async function library(now = Date.now()) {
   const meta: Record<string, TripState & { checkedAt?: number }> = {}
   const expired = new Set<string>()
   for (const j of plans) {
-    const raw = await state.get(metaKey(j.id))
-    const before = metadata(raw)
-    if (raw !== undefined && (!before || before.changes.some((c) => c.index >= j.legs.length))) {
-      unreadable.add(j.id)
-      continue
-    }
+    const before = metadataById.get(j.id)
     const m = before ?? tripState(j, now)
     // On the first 1.1 launch the old 'last' pointer is the only evidence of a revisit.
     if (last === j.id && m.viewOrder === undefined) await markViewed(tx, j.id, m)
@@ -823,18 +852,17 @@ export async function forgetAverage() {
 export async function saveBroadcast(id: string, items: Change[], signal: AbortSignal, now = Date.now()) {
   const tx = await transaction(),
     state = tx.objectStore('state')
-  const j = await tx.objectStore('plans').get(id)
-  const before = metadata(await state.get(metaKey(id)))
+  const record = await savedTrip(tx, id)
   if (
     signal.aborted ||
-    !readablePlan(j, id) ||
-    !before ||
-    j.source !== 'live' ||
+    !record?.meta ||
+    record.plan.source !== 'live' ||
     (await state.get('followed')) !== id
   ) {
     await tx.done
     return false
   }
+  const { plan: j, meta: before } = record
   const each = new Map(before.changes.map((item) => [item.index, item]))
   let stamp = 0
   for (const item of items) {

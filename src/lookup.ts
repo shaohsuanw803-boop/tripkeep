@@ -15,6 +15,7 @@ import { day, time } from './utils.ts'
 const result = v.pipe(
   v.object({
     journey,
+    checkedAt: v.optional(epoch),
     changes: v.array(change),
   }),
   v.check(

@@ -340,3 +340,24 @@ test('an impossible transfer stays out of both shortlists across the connecting 
     'change',
   )
 })
+
+test('a missed connection stays impossible after the late inbound arrives, even with a third leg', () => {
+  const trip: Journey = {
+    ...example(),
+    source: 'live',
+    legs: [leg('tram', -10, -4), leg('bus', 0, 7), leg('tram', 15, 25)],
+  }
+  const updates: Change[] = [
+    { index: 0, status: 'updated', checkedAt: now - 5000, end: at(1) },
+    { index: 2, status: 'updated', checkedAt: now - 5000, end: at(30) },
+  ]
+  for (const instant of [at(1) - 1, at(1), at(1) + 1]) {
+    const check = assess(trip, updates, instant)
+    assert.equal(check.level, 'miss', String(instant - now))
+    assert.equal(check.legIndex, 1)
+    assert.equal(check.finalRideArrival, undefined)
+  }
+  const feasible: Change = { index: 1, status: 'updated', checkedAt: at(1), start: at(5), end: at(10) }
+  assert.equal(assess(trip, [...updates, feasible], at(1)).level, 'ok')
+  assert.equal(assess(trip, [], at(1)).legIndex, 2, 'an ordinary completed connection can drop out')
+})

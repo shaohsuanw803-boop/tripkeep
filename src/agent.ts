@@ -12,7 +12,7 @@ import { aliasKey, type Favorite } from './favorites.ts'
 import { readShortcut, samePoint } from './shortcuts.ts'
 import { tripQuestion } from './tripQuestion.ts'
 import { rank, paceForService, type Preference, type Option } from './ranking.ts'
-import { endpoints, lookupLabel, type Lookup, type LookupDraft } from './lookup.ts'
+import { endpoints, lookupLabel, sameLookup, type Lookup, type LookupDraft } from './lookup.ts'
 import { isNameOfPlace } from './placeNames.ts'
 import { sameService } from './identity.ts'
 import { choicesWithEvidence } from './candidates.ts'
@@ -242,13 +242,17 @@ export async function runAgent(goal: Goal, env: Environment, permit?: Permit): P
     archive: !originalOptions.length,
     cached: !cache,
   }
-  let previewRows: Result[] = []
+  const previewOwners = new Map<string, string>()
   function gather(routes: Result[], snapshot?: { lookupId: string; directBatch: boolean }) {
     const seen = new Set(batch?.routes.map((r) => r.journey.id))
-    if (snapshot) previewRows = routes
+    if (snapshot) {
+      for (const { journey } of routes) {
+        if (!previewOwners.has(journey.id)) previewOwners.set(journey.id, snapshot.lookupId)
+      }
+    }
     batch = {
       routes: [...(batch?.routes ?? []), ...routes.filter((r) => !seen.has(r.journey.id))],
-      lookupId: snapshot?.lookupId ?? batch?.lookupId,
+      lookupId: batch?.lookupId ?? snapshot?.lookupId,
       directBatch: !!snapshot?.directBatch && !batch?.routes.length,
     }
     facts.options = batch.routes.length > 0
@@ -356,6 +360,20 @@ export async function runAgent(goal: Goal, env: Environment, permit?: Permit): P
         }
         if (draft.mode !== 'transit') return note(stop)
         gather(usable(draft.routes, subject), { lookupId: cache.id, directBatch: draft.directBatch })
+        // Only an explicit recommendation compares departure sets. Resuming
+        // or asking about the original search must keep that exact snapshot.
+        const earlier = env.lookups?.find(
+          (r) => r.id !== cache.id && r.viewOrder < cache.viewOrder && sameLookup(r, cache),
+        )
+        if (earlier) {
+          const prior = await env.read(earlier.id).catch(() => undefined)
+          if (env.signal?.aborted) return note(stop)
+          if (prior?.mode === 'transit' && sameRoute(earlier, endpoints(prior)))
+            gather(usable(prior.routes, subject), {
+              lookupId: earlier.id,
+              directBatch: prior.directBatch,
+            })
+        }
         facts.cached = true
         break
       }
@@ -391,8 +409,7 @@ export async function runAgent(goal: Goal, env: Environment, permit?: Permit): P
         const result = evaluateBatch(batch, pref, env)
         if (result) {
           // Selecting a service from another source must not consume an unrelated preview.
-          if (source === 'saved' && !previewRows.some((r) => r.journey.id === result.best.r.journey.id))
-            result.batch.lookupId = undefined
+          if (source === 'saved') result.batch.lookupId = previewOwners.get(result.best.r.journey.id)
           return finish({ kind: 'suggest', ...result, preference: pref, source })
         }
         // e.g. the cached direct tram is cancelled. Remove that evidence from the

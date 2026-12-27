@@ -89,10 +89,10 @@ function board(time = 10) {
   }
   return { stopTimes: [run('3', 16, 23), run('72', time, 17)] }
 }
-async function seed(page, origin, followed = false, fixture = plan) {
+async function seed(page, origin, followed = false, fixture = plan, changes = []) {
   await page.goto(origin + '/mark.svg')
   await page.evaluate(
-    async ({ plan, followed }) => {
+    async ({ plan, followed, changes }) => {
       const db = await new Promise((resolve, reject) => {
         const o = indexedDB.open('tripkeep-local', 1)
         o.onupgradeneeded = () => {
@@ -109,7 +109,7 @@ async function seed(page, origin, followed = false, fixture = plan) {
           pinned: true,
           opened: plan.savedAt,
           lastArrival: plan.legs.at(-1).end,
-          changes: [],
+          changes,
         }),
         'trip-' + plan.id,
       )
@@ -121,7 +121,7 @@ async function seed(page, origin, followed = false, fixture = plan) {
       })
       db.close()
     },
-    { plan: fixture, followed },
+    { plan: fixture, followed, changes },
   )
 }
 async function instrument(ctx) {
@@ -487,6 +487,43 @@ async function checkForecast(browser, origin) {
     await ctx.close()
   }
 }
+// A stale departure for the second tram must not hide a newly impossible
+// transfer. Its official arrival is an independent event with its own label.
+export async function checkLateTransfer(browser, origin) {
+  const { ctx, p, clean } = await prepare(browser, origin)
+  try {
+    const first = { ...tram, route: '1', tripId: 'feeder', from: b, to: a, start: at(-10), end: at(-3) }
+    const itinerary = { ...plan, from: b, legs: [first, ...plan.legs] }
+    const reports = [
+      { index: 0, status: 'updated', checkedAt: at(2), end: at(3) },
+      {
+        index: 1,
+        status: 'updated',
+        origin: 'victoria',
+        checkedAt: at(2),
+        end: at(11),
+        lastDeparture: { start: at(1), checkedAt: at(0) },
+      },
+    ]
+    await p.clock.setFixedTime(new Date(at(2)))
+    await seed(p, origin, true, itinerary, reports)
+    await p.route('**/api/tripkeep/updates', (r) => r.abort())
+    await p.goto(origin)
+    const stops = p.locator('.rideSummary .rideGroup').last()
+    await stops.waitFor()
+    const actual = {
+      risk: await p.locator('.risk.miss').count(),
+      retry: await p.locator('.resolveTrip').count(),
+      live: await stops.locator('.clockLive').count(),
+      arrival: await stops.locator('.stopClock strong').last().innerText(),
+    }
+    assert.deepEqual(actual, { risk: 1, retry: 1, live: 1, arrival: '08:50' })
+    await clean()
+  } finally {
+    await ctx.close()
+  }
+}
+
 async function checkCorrections(browser, origin) {
   const { ctx, p, requests, state, clean } = await prepare(browser, origin)
   try {
@@ -765,6 +802,7 @@ export async function checkNext(browser, origin) {
   await checkTransferGuide(browser, origin)
   await checkFallback(browser, origin)
   await checkForecast(browser, origin)
+  await checkLateTransfer(browser, origin)
   await checkCorrections(browser, origin)
   await checkWaitDemo(browser, origin)
 }

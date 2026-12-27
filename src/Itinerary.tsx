@@ -120,14 +120,12 @@ export default function Itinerary({
     estimate !== undefined &&
     Math.abs(estimate - last.end) >= 60_000 &&
     (enRoute || !['unknown', 'cancelled', 'skipped', 'miss'].includes(risk.level))
-  const waitIndex = active ? boardHint(j, changes, now) : undefined
+  const urgent = ['tight', 'miss', 'cancelled', 'skipped'].includes(risk.level)
+  const waitIndex = active && !urgent ? boardHint(j, changes, now) : undefined
   const entry = changes.find((c) => c.index === waitIndex)
   const lastKnown = pastDeparture(entry)
   const overdue =
-    waitIndex !== undefined &&
-    lastKnown &&
-    !isFresh(lastKnown, now) &&
-    !['cancelled', 'skipped'].includes(risk.level)
+    waitIndex !== undefined && lastKnown && !isFresh(lastKnown, now)
       ? { label: lineLabel(j.legs[waitIndex]), departure: lastKnown.start }
       : undefined
   const displayEnd = revised ? estimate : last.end
@@ -141,7 +139,6 @@ export default function Itinerary({
       : copy.headline
   const showTail = walking.tail > 0 && !['miss', 'cancelled', 'skipped'].includes(risk.level)
   const margin = risk.margin
-  const urgent = ['tight', 'miss', 'cancelled', 'skipped'].includes(risk.level)
   const routine = risk.level === 'ok' && !enRoute && !reminder && !conflictingSchedule(j)
   const quickTiming = risk.level === 'tight' && !!copy.timing && !!risk.boarding
   const atPlatform = risk.walkMin === 0 && !!risk.boarding && !risk.boarding.transfer
@@ -304,7 +301,7 @@ export default function Itinerary({
       )}
       {!overdue && details && <p className="explainDelay">{details}</p>}
       {waiting}
-      {!overdue && urgent && warning}
+      {urgent && warning}
       <section className="rideSummary" aria-label={tr('Boarding and arrival', '上车和下车')}>
         {rides.map((l, n) => {
           if (l.mode === 'walk') return null
@@ -338,7 +335,8 @@ export default function Itinerary({
             info.start < info.end &&
             time(info.start) === time(info.end)
           const station = (p: Point, action: string, scheduled: number, forecast?: number) => {
-            const official = info?.origin === 'victoria' && !(overdue && i === waitIndex)
+            // A stale departure does not invalidate a current arrival on the same ride.
+            const official = info?.origin === 'victoria'
             const sourceLabel = official
               ? forecast !== undefined
                 ? tr('Live', '实时')
@@ -382,7 +380,7 @@ export default function Itinerary({
                   {shifted && <s>{time(scheduled)}</s>}
                   {disrupted ? (
                     <del>{when}</del>
-                  ) : overdue && i === waitIndex ? (
+                  ) : overdue && i === waitIndex && !sourceLabel && forecast === undefined ? (
                     <>
                       <small title={tr('Scheduled', '原定')}>{tr('Sched.', '原定')}</small>
                       <strong>{when}</strong>

@@ -64,3 +64,25 @@ export function choicesWithEvidence(primary: Result[], extra: Result[] | null, h
   }
   return merged
 }
+
+// The two retained sets can overlap. Keep both immutable itineraries but
+// do not turn a withdrawn forecast back into a current one on reopening.
+// Only strict service identities can share observations across searches.
+export function reconcilePreviews(earlier: Result[], current: Result[], now: number) {
+  return earlier.map((saved) => {
+    const match = current.find((r) => sameService(saved.journey, r.journey))
+    if (!match) return saved
+    const update = newerEvidence(saved, match)
+    if (!update || update.at > now) return saved
+    // A timetable-only check withdraws time estimates. A reported closure
+    // still deserves a dated warning until it is explicitly resolved.
+    const closures = saved.changes.filter(
+      (c) => c.status === 'cancelled' || c.status === 'skipped' || c.status === 'unknown',
+    )
+    return {
+      ...saved,
+      checkedAt: update.at,
+      changes: preserveEvidence(saved.journey, closures, update.changes, update.at),
+    }
+  })
+}
