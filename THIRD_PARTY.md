@@ -68,7 +68,7 @@ The bundled [Wikimedia Commons thumbnails](src/placePhotos.ts) are unmodified. T
 
 ## Software dependencies
 
-Exact direct and transitive dependency versions and declared licenses are in [package-lock.json](package-lock.json). Install them using `npm ci`. The repository ships source and omits `node_modules`. Retain software notices for redistributed builds. [Project design](docs/ARCHITECTURE.md) describes how the app uses these components.
+The [lockfile](package-lock.json) pins direct and transitive dependency versions. Licence metadata can be incomplete. Install with `npm ci` and check the notices in the installed packages, including `gtfs-realtime-bindings`. The repository ships source and omits `node_modules`. Retain software notices for redistributed builds. [Project design](docs/ARCHITECTURE.md) describes how the app uses these components.
 
 ### Search, local planning and validation
 

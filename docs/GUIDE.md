@@ -20,7 +20,7 @@ The two examples have separate storage and simulated clocks. Exit the demo to us
 
 ### Recover an earlier search
 
-Tripkeep records up to five successful, unopened or unselected searches. Open **Recent trips** to see their search times. A repeated transit search can leave a second row labelled **Earlier** if the departures changed. A change in the order or forecasts alone does not produce another row. A single earlier option already saved as a service needs no extra row.
+Tripkeep records up to five successful, unopened or unselected searches. Open **Recent trips** to see their search times. A repeated transit search can leave a second row labelled **Earlier** if the departures changed. A change in the order or forecasts alone does not produce another row. A single earlier option already saved as a service needs no extra row. Ask for a direct option offline and the assistant can check both sets for the same endpoints.
 
 Choosing a service moves it into trip history. One group of alternatives can remain attached to a chosen service. **Dismiss last search** hides the map shortcut. It does not erase the list. If a followed trip is still in progress, **Resume followed trip** takes you back without requesting a location.
 

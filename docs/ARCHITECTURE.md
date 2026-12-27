@@ -21,7 +21,7 @@ flowchart TD
   I --> K["Trip answers"]
 ```
 
-**Preview.** [Transit search](../src/transitSearch.ts) reserves a history position before sending a request. The result set, lookup ID, direct-only flag and timestamps move together. An aborted query cannot replace the active screen. A new request or a clear invalidates the old reservation. [Tests](../tests/transitSearch.test.ts) cover cancellation while fetching and saving.
+**Preview.** [Transit search](../src/transitSearch.ts) reserves a history position before sending a request. The result set, lookup ID, direct-only flag and timestamps move together. An aborted query cannot replace the active screen. A [newer successful save](../src/lookupOrder.ts) or a clear invalidates older reservations. A second tab that starts a search and closes cannot block the first tab from saving. [Tests](../tests/transitSearch.test.ts) cover cancellation while fetching and saving.
 
 **Choose.** [Trip storage](../src/store.ts) uses one IndexedDB transaction to match a service and save a selection. The timetable and stops remain available even when the network is down. A [compact index](../src/lookup.ts) lists recent searches without reading every unselected route’s geometry. Chosen trips load in full. Switching to Drive or Walk preserves the current transit comparison in memory.
 
@@ -29,11 +29,13 @@ flowchart TD
 
 **Update.** The [identity check](../src/identity.ts) compares the service, stops and scheduled times before sharing evidence. The [Victoria feed reader](../server/victoria.ts) checks the service date and stop sequence. [Candidate reconciliation](../src/candidates.ts) considers when the last check completed, even if it returned no prediction. The [connection check](../src/risk.ts) and [ranking](../src/ranking.ts) drive both the route list and assistant decisions.
 
+[Cross-tab and recovery tests](../tests/continuity.test.ts) cover incomplete searches, overlapping sets of departures, damaged records and alternative services. When a passenger asks for a recommendation, the assistant can inspect one earlier set for the same endpoints. Reopening a search still returns that search’s own departures.
+
 ## Four failures worth testing
 
 | Situation | Required behaviour | Executable check |
 | --- | --- | --- |
-| The first tram arrives at 11:07. The next left at 11:00. | Crossing 11:00 must not make an impossible connection become the best option. Keep the old plan available for reference. | [Time boundaries](../tests/risk.test.ts) |
+| The first tram arrives at 11:07. The next left at 11:00. | Neither the departure at 11:00 nor the late arrival at 11:07 can repair the missed connection. Keep the old plan available for reference. | [Time boundaries](../tests/risk.test.ts) |
 | A second tab checked the schedule after an older estimate. | Show the same scheduled arrival before selection, in the assistant and after selection. A newer valid forecast can still win. | [Observed times and storage](../tests/store.test.ts) |
 | The rider opens an alternative service. | The original follow choice stays saved. Its checks pause while the alternative is open. Return to resume eligible checks. | [Service switch](../tests/next.browser.mjs) |
 | One stored journey is unreadable. | Omit that entry from use, report the count and keep the other journeys readable. Loading the library preserves the damaged record. | [Record validation](../src/records.ts) and [corruption tests](../tests/store.test.ts) |
