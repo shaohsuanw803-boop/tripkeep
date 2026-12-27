@@ -1,6 +1,6 @@
 # Why the next tram update took another minute
 
-A rider opened Tram 58, put the phone away, then returned 59 seconds after the first check. The local service could request a new feed one second later. The old client started a fresh minute of waiting.
+In a simulated trip, a rider opened Tram 58, put the phone away, then returned 59 seconds after the first check. The local service could request a new feed one second later. The old client started a fresh minute of waiting.
 
 ## Replay log
 
@@ -21,6 +21,14 @@ Every run cancelled one unfinished request when I hid the page at 0.1 seconds. A
 
 ## Repeat the checks
 
-After [local setup](../README.md#quick-start), run `node --experimental-strip-types --test tests/victoria.test.ts tests/victoriaRefresh.test.ts` and `npm run test:browser`. These checks use controlled responses and need no transport or AI credentials.
+Start from a full [local clone](../README.md#quick-start). Use Node 24, Git and tar. The browser runs in Edge on Windows. On other systems first run `npx playwright install chromium`. The replay uses simulated input and needs no transport or AI credentials.
+
+```sh
+node --experimental-strip-types scripts/replay-58.mjs
+```
+
+The [script](../scripts/replay-58.mjs) builds the two pinned revisions under `.tmp` with the same public assets and lockfile. It leaves your working tree and regular browser profile alone. After a warm-up, look for two `SUMMARY` lines with five runs each. A checkout without the historical commits or with different dependency files cannot run this comparison.
+
+For the current branch, run `node --experimental-strip-types --test tests/victoria.test.ts tests/victoriaRefresh.test.ts` and `npm run test:browser`.
 
 The [browser test](../tests/resumeFeed.browser.mjs) checks that no retry occurs at 59,999 ms or while the page is hidden. At 60 seconds it verifies that the 15:57 timetable stays visible alongside the revised 15:59 departure and 16:14 arrival. The [service tests](../tests/victoria.test.ts) cover the 130-second limit and two readers sharing a feed. To inspect the earlier delay, use `git diff 2a0ff4e e4cb4fa -- src/useRealtime.ts`. The old timer always added 60 seconds to the return at second 59.

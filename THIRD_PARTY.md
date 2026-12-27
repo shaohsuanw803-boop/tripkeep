@@ -53,7 +53,7 @@ The bundled [Wikimedia Commons thumbnails](src/placePhotos.ts) are unmodified. T
 
 ## Optional transport updates and text interpretation
 
-- The [Victoria Department of Transport and Planning, GTFS Realtime](https://opendata.transport.vic.gov.au/dataset/gtfs-realtime) supplies trip updates under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The local bridge extracts relevant events, normalizes dates and displays translated descriptions. The demonstration contains synthetic events. Public station pins and the online examples in the [connection guide](docs/V23.md) use data from Transport Victoria via Transitous. Station names are reformatted, and original and forecast times are labeled separately. No endorsement is implied.
+- The [Victoria Department of Transport and Planning, GTFS Realtime](https://opendata.transport.vic.gov.au/dataset/gtfs-realtime) supplies trip updates under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The local bridge extracts relevant events, normalizes dates and displays translated descriptions. The demonstration contains synthetic events. Public station pins and the online examples in the [connection guide](docs/V30.md#connect-transport-victoria) use data from Transport Victoria via Transitous. Station names are reformatted, and original and forecast times are labeled separately. No endorsement is implied.
 - [GTFS Realtime bindings](https://github.com/MobilityData/gtfs-realtime-bindings) are licensed under [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). The Node process uses the published `gtfs-realtime-bindings` package. No feed archive, provider credential or installed package tree is included.
 - [MOTIS stop times](https://github.com/motis-project/motis/blob/v2.11.4/src/endpoints/stop_times.cc) and [Transitous feed configuration](https://github.com/public-transport/transitous/blob/main/feeds/au-vic.json) document the stop IDs and service-day identifiers used for matching.
 - Optional [BigModel](https://docs.bigmodel.cn/cn/guide/start/quick-start), [Z.ai](https://docs.z.ai/api-reference/llm/chat-completion) and [Alibaba Cloud Model Studio](https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-chat-completions) requests use provider-operated services under their respective account terms. No model weights from these services are bundled.
@@ -68,7 +68,7 @@ The bundled [Wikimedia Commons thumbnails](src/placePhotos.ts) are unmodified. T
 
 ## Software dependencies
 
-Exact direct and transitive dependency versions and declared licenses are in [package-lock.json](package-lock.json). Install them using `npm ci`. The repository ships source and omits `node_modules`. Retain software notices for redistributed builds. [Project design](docs/V2_DESIGN.md) outlines the roles of MapLibre GL JS, Turf, math.gl, Mapbox polyline, Vosk, pinyin-pro, idb, Workbox, React and the other libraries.
+Exact direct and transitive dependency versions and declared licenses are in [package-lock.json](package-lock.json). Install them using `npm ci`. The repository ships source and omits `node_modules`. Retain software notices for redistributed builds. [Project design](docs/ARCHITECTURE.md) describes how the app uses these components.
 
 ### Search, local planning and validation
 
