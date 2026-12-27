@@ -364,7 +364,7 @@ async function checkForecast(browser, origin) {
     }, hidden)
   const ask = (text) => enter('关于这趟行程的问题', text)
   try {
-    await p.clock.setFixedTime(new Date(n))
+    await p.clock.install({ time: new Date(n) })
     await seed(p, origin)
     state.observations = [{ index: 0, checkedAt: n, status: 'updated', start: at(7), end: at(14) }]
     await p.goto(origin)
@@ -417,7 +417,7 @@ async function checkForecast(browser, origin) {
     await setVisibility(true)
     await setVisibility(true)
     state.observations = []
-    await p.clock.setFixedTime(new Date(at(8)))
+    await p.clock.fastForward(8 * 60_000)
     assert.equal(requests.forecast.length, 1)
     await setVisibility(false)
     await p.locator('.stillWaiting').waitFor()
@@ -459,7 +459,24 @@ async function checkForecast(browser, origin) {
     assert.equal(requests.trip[1].searchParams.get('tripId'), state.board.stopTimes[1].tripId)
     assert.match(await p.locator('.rideSummary').innerText(), /电车 72/)
     assert.equal(await p.getByText(/步行约 0 分钟/).count(), 0)
+    // Advance beyond the original service's refresh interval. The saved
+    // follow must neither poll here nor move to the alternative.
+    const paused = requests.forecast.length
+    await p.clock.fastForward(61_000)
+    await clean()
+    const afterMinute = requests.forecast.length
+    assert.equal(afterMinute, paused)
+    const resumed = p.waitForResponse((r) => r.url() === origin + '/api/tripkeep/updates')
     await click('返回原行程')
+    await resumed
+    assert.equal(requests.forecast.length, paused + 1)
+    assert.equal(requests.forecast.at(-1).rides[0].tripId, tram.tripId)
+    console.log(
+      'PASS forecast requests on switch, after 61 s and on return:',
+      paused,
+      afterMinute,
+      requests.forecast.length,
+    )
     await p.locator('.waitOpen').waitFor()
     assert.match(await p.locator('.rideSummary').innerText(), /电车 3/)
     await click('收起等车提示')

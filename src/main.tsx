@@ -63,10 +63,8 @@ const demos = demoResults()
 type Replay = { row: Lookup; draft: Extract<LookupDraft, { mode: 'transit' }>; question?: string }
 function App({ start }: { start: Awaited<ReturnType<typeof startSession>> }) {
   const { initial, failed, livePlanner } = start
-  const { lib, warning, failure, commit, sync, capture, lostPreview, past, evidence } = useLibrary(
-    initial,
-    failed,
-  )
+  const { lib, warning, failure, commit, sync, confirmSelection, capture, lostPreview, past, evidence } =
+    useLibrary(initial, failed)
   const { history, followed, favorites, lookups } = lib
   const latest = headlineLookup(lib)
   const places = React.useMemo(() => recentAddresses(lib), [lib])
@@ -312,6 +310,10 @@ function App({ start }: { start: Awaited<ReturnType<typeof startSession>> }) {
     scroll.current?.scrollTo(0, 0)
     close()
   }
+  function selectionGone() {
+    backToMap()
+    message(tr('This trip is no longer saved.', '这趟行程已被清理'))
+  }
   async function pick(
     r: Result,
     all?: Result[],
@@ -326,7 +328,10 @@ function App({ start }: { start: Awaited<ReturnType<typeof startSession>> }) {
     const intent = ++serial.current
     try {
       const record = await store.remember(r.journey, r.changes, Date.now(), lookupId, requiredId)
+      // Read the committed platform and any intervening change before the first detail render.
+      const available = await confirmSelection(record.journey.id, record)
       if (intent !== serial.current) return
+      if (!available) return selectionGone()
       const list = all ?? choices
       const next = list
         .map((item) =>
@@ -338,15 +343,14 @@ function App({ start }: { start: Awaited<ReturnType<typeof startSession>> }) {
         setQuestion(askText)
         setPage('question')
       }
-      await sync(true)
     } catch (error) {
+      if (intent !== serial.current) return
       if (error instanceof store.LookupGone) {
         backToMap()
         message(tr('This search was removed. Search again.', '这条查询已移除，请重新查路。'))
         await sync().catch(failure)
         return
       }
-      if (intent !== serial.current) return
       failure()
       navigate(r.journey, all, preference, direct)
       setFallback((old) => ({ ...old, [r.journey.id]: r.changes }))
@@ -362,13 +366,12 @@ function App({ start }: { start: Awaited<ReturnType<typeof startSession>> }) {
   ) {
     const intent = ++serial.current
     try {
-      if (!(await store.selectExisting(h.id, lookupId))) {
-        await sync()
-        close()
-        message(tr('This trip is no longer saved.', '这趟行程已被清理'))
+      const selected = await store.selectExisting(h.id, lookupId)
+      if (!selected || !(await confirmSelection(h.id))) {
+        if (!selected) await sync().catch(failure)
+        if (intent === serial.current) selectionGone()
         return
       }
-      await sync(true)
     } catch {
       failure()
     }

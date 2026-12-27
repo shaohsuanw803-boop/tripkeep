@@ -1,33 +1,63 @@
 import { scoped } from './scope.ts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { library, originalResults, beginLookup, saveLookup, type Library } from './store.ts'
+import {
+  library,
+  originalResults,
+  beginLookup,
+  saveLookup,
+  type Library,
+  type remember,
+} from './store.ts'
 import { lookupExpired, type CaptureLookup } from './lookup.ts'
 import { shouldClean } from './retention.ts'
+
+type Receipt = Awaited<ReturnType<typeof remember>>
 
 // Other tabs receive invalidation only. Trips, locations and metrics never enter a message.
 export function useLibrary(initial: Library, failed: boolean) {
   const [lib, setLib] = useState(initial),
     [warning, setWarning] = useState(failed)
   const generation = useRef(0)
+  const applied = useRef({ token: 0, library: initial })
   const channel = useRef<BroadcastChannel | undefined>(undefined)
   const failure = useCallback(() => setWarning(true), [])
   const sync = useCallback(
-    async (announce = false) => {
+    async (announce = false, receipt?: Receipt) => {
       const token = ++generation.current
+      let next: Library
+      let partial = false
       try {
-        const next = await library()
-        if (announce || next.expired.length) channel.current?.postMessage('changed')
-        if (token === generation.current) {
-          setLib(next)
-          setWarning(false)
-        }
-      } catch (e) {
+        next = await library()
+      } catch (error) {
+        if (token < applied.current.token) return
         failure()
-        throw e
+        if (!receipt) throw error
+        // The write committed. Keep its result in this snapshot only so a
+        // successful refresh can replace it, including a change of platform.
+        const { journey, ...state } = receipt
+        const previous = applied.current.library
+        next = {
+          ...previous,
+          selected: journey,
+          history: [journey, ...previous.history.filter((j) => j.id !== journey.id)],
+          meta: { ...previous.meta, [journey.id]: state },
+        }
+        partial = true
+      }
+      if (announce || next.expired.length) channel.current?.postMessage('changed')
+      // A refresh that has merely started cannot supersede a completed read.
+      if (token > applied.current.token) {
+        applied.current = { token, library: next }
+        setLib(next)
+        setWarning(partial)
       }
     },
     [failure],
   )
+  async function confirmSelection(id: string, receipt?: Receipt) {
+    await sync(true, receipt)
+    return Object.hasOwn(applied.current.library.meta, id)
+  }
   useEffect(() => {
     const reload = () => void sync().catch(failure)
     const resume = () => {
@@ -91,5 +121,16 @@ export function useLibrary(initial: Library, failed: boolean) {
     [sync, failure],
   )
   const evidence = useMemo(() => originalResults(lib), [lib])
-  return { lib, warning, failure, commit, sync, capture, lostPreview, past: evidence.saved, evidence }
+  return {
+    lib,
+    warning,
+    failure,
+    commit,
+    sync,
+    confirmSelection,
+    capture,
+    lostPreview,
+    past: evidence.saved,
+    evidence,
+  }
 }
