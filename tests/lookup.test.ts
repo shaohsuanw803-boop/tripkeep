@@ -323,3 +323,24 @@ test('a new forecast overwrites the same departure, but another departure on tha
   assert.deepEqual(stillThere.routes[0].changes, [update])
   assert.equal((await store.library(stamp + 3 * 3600000)).lookups.length, 0)
 })
+
+test('an earlier single-result search adds no duplicate entry for an already saved service', async () => {
+  const saved = routes[0]
+  await store.remember(saved.journey, saved.changes, stamp)
+  const lone = await save({ ...transit, routes: [saved] }, stamp + 1000)
+  const next = await save({ ...transit, routes: [routes[1]] }, stamp + 2000)
+  const lib = await store.library(stamp + 3000)
+  assert.deepEqual(
+    lib.lookups.map((item) => item.id),
+    [next],
+  )
+  assert.deepEqual(
+    lib.history.map((item) => item.id),
+    [saved.journey.id],
+  )
+  assert.equal(await store.loadLookup(lone, stamp + 4000), undefined)
+  // An earlier batch that still offers another choice remains useful.
+  const expanded = await save(transit, stamp + 5000)
+  await save({ ...transit, routes: [routes[1]] }, stamp + 6000)
+  assert.equal((await store.loadLookup(expanded, stamp + 7000))?.mode, 'transit')
+})

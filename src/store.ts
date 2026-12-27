@@ -153,6 +153,19 @@ export async function beginLookup() {
   await (await db()).put('state', id, lookupTicket)
   return id
 }
+// A one-option preview is redundant only while that exact service is
+// readable as a selected trip. Missing metadata should favour recovery.
+async function alreadySaved(tx: Write, journey: Journey, now: number) {
+  const { plans } = await scanPlans(tx.objectStore('plans'))
+  const match = plans.find((item) => item.id === journey.id || sameService(item, journey))
+  if (!match) return false
+  const state = tx.objectStore('state')
+  const saved = metadata(await state.get(metaKey(match.id)))
+  if (!saved || saved.changes.some((change) => change.index >= match.legs.length)) return false
+  const cleanup = (await state.get(cleanupKey)) === 'manual' ? 'manual' : 'daily'
+  return !shouldClean(saved, now, cleanup)
+}
+
 export async function saveLookup(id: string, raw: LookupDraft, now = Date.now(), detour?: string) {
   const data = decodeLookup(raw)
   if (!data || !Number.isSafeInteger(now) || now < 0) return false
@@ -180,6 +193,7 @@ export async function saveLookup(id: string, raw: LookupDraft, now = Date.now(),
     if (!compare || data.mode !== 'transit') continue
     const old = decodeLookup(parse(await state.get(payloadKey(prior.id))))
     if (old?.mode !== 'transit' || sameDepartures(old.routes, data.routes)) continue
+    if (old.routes.length === 1 && (await alreadySaved(tx, old.routes[0].journey, now))) continue
     keep.push(prior)
     compare = false
   }
