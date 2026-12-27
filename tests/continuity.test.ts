@@ -194,3 +194,96 @@ test('reopening an earlier set retains its stops but respects a newer timetable-
   assert.deepEqual(chosen.changes, [])
   assert.equal((await store.library(now + 1)).meta[chosen.journey.id].checkedAt, later.savedAt)
 })
+
+test('switching 3 → 72 → 3 → 72 returns to the followed itinerary without a cycle', async () => {
+  const demo = demoResults()[0].journey,
+    now = t + 26 * 60000
+  const original: Journey = { ...demo, source: 'live', id: 'original' }
+  await store.remember(original, [], now - 1000)
+  await store.follow(original.id)
+  let current = original
+  for (const [offset, index] of [
+    [0, 3],
+    [1000, 0],
+    [2000, 0],
+  ]) {
+    const at = now + offset
+    const alt = chooseAtStop(current, index, [], exampleBoard(demo, 3, at), at, {})
+    assert.ok(alt)
+    const result = asRemaining(current, index, alt, at)
+    assert.ok(result)
+    current = (await store.remember(result.journey, result.changes, at)).journey
+  }
+  const lib = await store.library(now + 2100)
+  assert.equal(lib.history.length, 3)
+  assert.equal(lib.followed, original.id)
+  assert.equal(lib.selected?.replaces, original.id)
+  assert.equal(lib.history.find((r) => r.id === original.id)?.replaces, undefined)
+})
+
+const delayed: Result = {
+  journey: service,
+  changes: [{ index: 0, status: 'updated', end: service.legs[0].end + 600000, checkedAt: t }],
+}
+const refreshed = schedule({ ...service, id: 'rechecked', savedAt: t + 5000 })
+
+test('a still-open preview and a fresh read agree after the other tab withdraws an estimate', async () => {
+  const first = await query(t, delayed)
+  const open = await store.loadLookup(first, t + 1)
+  assert.ok(open?.mode === 'transit')
+  await query(t + 5000, refreshed, schedule(second))
+  const now = t + 6000,
+    originals = store.originalResults(await store.library(now))
+  const reopened = await store.loadLookup(first, now)
+  assert.ok(reopened?.mode === 'transit')
+  for (const batch of [reopened, open]) {
+    const best = rank(choicesWithEvidence(batch.routes, null, originals), preference, now).best
+    assert.equal(best?.predicted, false)
+    assert.equal(best?.arrival, service.legs[0].end)
+  }
+  const prompt = await runAgent(
+    { type: 'recommend' },
+    {
+      now,
+      preference,
+      favorites: [],
+      online: false,
+      originals,
+      read: (id) => store.loadLookup(id, now),
+    },
+  )
+  assert.equal(prompt.kind, 'notice', 'unselected previews do not become a selected trip')
+})
+
+test('a direct supplement cannot revive a superseded estimate from its base', async () => {
+  await query(t, delayed)
+  await query(t + 5000, refreshed, schedule(second))
+  const third = await query(t + 6000, delayed, schedule({ ...second, id: 'return', savedAt: t + 6000 }))
+  const loaded = await store.loadLookup(third, t + 7000)
+  assert.ok(loaded?.mode === 'transit')
+  const chosen = rank(loaded.routes, preference, t + 7000).best
+  assert.ok(chosen)
+  assert.equal(chosen.r.journey.id, service.id)
+  assert.equal(chosen.predicted, false)
+  const selected = await store.remember(delayed.journey, delayed.changes, t + 8000, third)
+  assert.deepEqual(selected.changes, [])
+})
+
+test('a timetable alone cannot clear a fresh cancellation in either set', async () => {
+  const closed: Result = { journey: service, changes: [{ index: 0, status: 'cancelled', checkedAt: t }] }
+  const first = await query(t, closed)
+  const latest = await query(t + 5000, refreshed, schedule(second))
+  for (const id of [first, latest]) {
+    const batch = await store.loadLookup(id, t + 6000)
+    assert.ok(batch?.mode === 'transit')
+    const best = rank(batch.routes, preference, t + 6000).best
+    assert.equal(best?.r.journey.id, id === latest ? second.id : undefined)
+  }
+  const restored = await query(t + 7000, {
+    journey: { ...service, id: 'running', savedAt: t + 7000 },
+    changes: [{ index: 0, status: 'updated', checkedAt: t + 7000, start: service.legs[0].start }],
+  })
+  const batch = await store.loadLookup(restored, t + 8000)
+  assert.ok(batch?.mode === 'transit')
+  assert.equal(rank(batch.routes, preference, t + 8000).best?.r.journey.id, 'running')
+})

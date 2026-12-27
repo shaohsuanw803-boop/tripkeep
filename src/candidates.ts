@@ -38,15 +38,36 @@ function contextualize(incoming: Result, prior: Result): Result {
     changes,
   }
 }
-export function choicesWithEvidence(primary: Result[], extra: Result[] | null, history: Result[]) {
+// Only the selected trips are navigable history. The small revision map
+// updates results that another tab is still displaying without reopening
+// full paths or treating an unselected search as the passenger's trip.
+export type Revision = { id: string; checkedAt: number; changes: Result['changes'] }
+export type Evidence = Result[] | { saved: Result[]; revisions: ReadonlyMap<string, Revision> }
+export const selectedTrips = (history: Evidence) => (Array.isArray(history) ? history : history.saved)
+
+export function applyRevision(result: Result, revision?: Revision) {
+  if (
+    !revision ||
+    revision.checkedAt < lastCheck(result) ||
+    revision.changes.some((c) => !result.journey.legs[c.index])
+  )
+    return result
+  return { journey: result.journey, changes: revision.changes, checkedAt: revision.checkedAt }
+}
+
+export function choicesWithEvidence(primary: Result[], extra: Result[] | null, history: Evidence) {
+  const originals = selectedTrips(history)
   const merged: Result[] = []
-  for (const candidate of [...primary, ...(extra ?? [])]) {
+  for (const item of [...primary, ...(extra ?? [])]) {
+    const candidate = Array.isArray(history)
+      ? item
+      : applyRevision(item, history.revisions.get(item.journey.id))
     const j = candidate.journey
     if (j.source === 'demo') {
       merged.push(candidate)
       continue
     }
-    const match = history.find((h) => h.journey.id === j.id || sameService(h.journey, j))
+    const match = originals.find((h) => h.journey.id === j.id || sameService(h.journey, j))
     const next = match
       ? match.journey.id === j.id
         ? match
@@ -65,24 +86,25 @@ export function choicesWithEvidence(primary: Result[], extra: Result[] | null, h
   return merged
 }
 
-// The two retained sets can overlap. Keep both immutable itineraries but
-// do not turn a withdrawn forecast back into a current one on reopening.
-// Only strict service identities can share observations across searches.
-export function reconcilePreviews(earlier: Result[], current: Result[], now: number) {
-  return earlier.map((saved) => {
-    const match = current.find((r) => sameService(saved.journey, r.journey))
-    if (!match) return saved
-    const update = newerEvidence(saved, match)
-    if (!update || update.at > now) return saved
-    // A timetable-only check withdraws time estimates. A reported closure
-    // still deserves a dated warning until it is explicitly resolved.
-    const closures = saved.changes.filter(
+// A direct-only supplement can contain old results from an open tab. Use
+// observation times in both directions, never the order of the two arrays.
+export function reconcilePreviews(target: Result[], other: Result[], now: number) {
+  return target.map((row) => {
+    const match = other.find((r) => sameService(row.journey, r.journey))
+    if (!match) return row
+    const [older, latest] = lastCheck(row) < lastCheck(match) ? [row, match] : [match, row]
+    const update = newerEvidence(older, latest)
+    if (!update || update.at > now) return row
+    // Time estimates can be withdrawn. Preserve closures as dated warnings
+    // until a fresh, explicit service report supersedes them.
+    const closures = older.changes.filter(
       (c) => c.status === 'cancelled' || c.status === 'skipped' || c.status === 'unknown',
     )
+    if (latest === row && !closures.length) return row
     return {
-      ...saved,
+      ...row,
       checkedAt: update.at,
-      changes: preserveEvidence(saved.journey, closures, update.changes, update.at),
+      changes: preserveEvidence(older.journey, closures, update.changes, update.at),
     }
   })
 }

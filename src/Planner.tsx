@@ -44,6 +44,7 @@ import { PlaceIcon, placeName } from './FavoritePlaces.tsx'
 import { distinguishPlaces, landmarks, historyPoint, endpointLabels } from './places.ts'
 import { demoMode } from './scope.ts'
 import { searchTransit, type TransitBatch, type TransitView } from './transitSearch.ts'
+import type { Evidence } from './candidates.ts'
 import { useTransitPreview } from './useTransitPreview.ts'
 export const contact = import.meta.env.VITE_PROJECT_CONTACT as string | undefined
 
@@ -115,7 +116,7 @@ export function Planner({
   draft?: RefObject<Draft | undefined>
   online: boolean
   home?: boolean
-  history?: Result[]
+  history?: Evidence
   favorites: Favorite[]
   recentIds?: string[]
   onConfirmFavorite?: (favorite: Favorite) => void

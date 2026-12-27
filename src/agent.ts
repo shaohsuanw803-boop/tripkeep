@@ -15,7 +15,7 @@ import { rank, paceForService, type Preference, type Option } from './ranking.ts
 import { endpoints, lookupLabel, sameLookup, type Lookup, type LookupDraft } from './lookup.ts'
 import { isNameOfPlace } from './placeNames.ts'
 import { sameService } from './identity.ts'
-import { choicesWithEvidence } from './candidates.ts'
+import { choicesWithEvidence, selectedTrips, type Evidence } from './candidates.ts'
 import type { Journey, Point, Result } from './types.ts'
 
 export type Goal =
@@ -92,7 +92,7 @@ export type Environment = {
   latest?: Lookup
   lookups?: Lookup[]
   candidates?: Result[]
-  originals?: Result[]
+  originals?: Evidence
   favorites: Favorite[]
   preference: Preference
   online: boolean
@@ -120,12 +120,12 @@ const usable = (results: Result[], target: Endpoints) =>
 // Use the same evidence policy as the results list and apply the pace grant to
 // one service only. UI revalidation calls this function again immediately on tap.
 export function evaluateBatch(batch: Batch, preference: Preference, env: Environment) {
-  const saved = env.originals ?? (env.current ? [env.current] : [])
+  const saved = selectedTrips(env.originals ?? (env.current ? [env.current] : []))
   const current = (r: Result) =>
     env.current?.journey.id === r.journey.id
       ? env.current
       : saved.find((item) => item.journey.id === r.journey.id)
-  const routes = choicesWithEvidence(batch.routes, null, saved).map((r) =>
+  const routes = choicesWithEvidence(batch.routes, null, env.originals ?? saved).map((r) =>
     r.journey.source === 'demo' ? (current(r) ?? r) : r,
   )
   const grant =
@@ -213,7 +213,7 @@ export async function runAgent(goal: Goal, env: Environment, permit?: Permit): P
     )
   const question = goal.type === 'question' ? goal.question : undefined
   const currentOptions = usable(env.candidates ?? [], subject)
-  const saved = env.originals ?? (env.current ? [env.current] : [])
+  const saved = selectedTrips(env.originals ?? (env.current ? [env.current] : []))
   const originalOptions = usable(saved, subject).filter(
     (r) => !currentOptions.some((c) => c.journey.id === r.journey.id),
   )

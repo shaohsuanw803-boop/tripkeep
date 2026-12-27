@@ -63,7 +63,10 @@ const demos = demoResults()
 type Replay = { row: Lookup; draft: Extract<LookupDraft, { mode: 'transit' }>; question?: string }
 function App({ start }: { start: Awaited<ReturnType<typeof startSession>> }) {
   const { initial, failed, livePlanner } = start
-  const { lib, warning, failure, commit, sync, capture, lostPreview, past } = useLibrary(initial, failed)
+  const { lib, warning, failure, commit, sync, capture, lostPreview, past, evidence } = useLibrary(
+    initial,
+    failed,
+  )
   const { history, followed, favorites, lookups } = lib
   const latest = headlineLookup(lib)
   const places = React.useMemo(() => recentAddresses(lib), [lib])
@@ -195,7 +198,7 @@ function App({ start }: { start: Awaited<ReturnType<typeof startSession>> }) {
       changes: c?.length || (c && r.journey.source === 'live') ? c : r.changes,
     }
   }
-  const options = choicesWithEvidence(choices.map(withUpdates), null, past)
+  const options = choicesWithEvidence(choices.map(withUpdates), null, evidence)
   const changes =
     playback?.changes ??
     withUpdates({ journey: j, changes: demo ? demoChanges(j, 'normal') : [] }).changes
@@ -768,7 +771,7 @@ function App({ start }: { start: Awaited<ReturnType<typeof startSession>> }) {
         selected && allowed && currentPace ? { id: selected.id, pace: currentPace } : undefined,
       latest: selected ? undefined : latest,
       lookups: lib.companion ? [...lookups, lib.companion] : lookups,
-      originals: past,
+      originals: evidence,
       candidates: selected ? options : [],
       favorites,
       preference: lib.preference,
@@ -982,7 +985,7 @@ function App({ start }: { start: Awaited<ReturnType<typeof startSession>> }) {
                       startFirst={livePlanner && !editSignal && !mapPick}
                       utterance={guideText}
                       draft={newDraft}
-                      history={past}
+                      history={evidence}
                       editSignal={editSignal}
                       online={online}
                       mapPick={mapPick}
@@ -1207,7 +1210,7 @@ function App({ start }: { start: Awaited<ReturnType<typeof startSession>> }) {
                 mapOrigin={searchOrigin}
                 pace={currentPace}
                 base={selected}
-                history={past}
+                history={evidence}
                 utterance={guideText}
                 mixedSpeech={useMixed}
                 draft={page === 'repeat' ? undefined : editDraft}

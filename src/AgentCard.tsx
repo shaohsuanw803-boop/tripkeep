@@ -10,6 +10,7 @@ import {
   type Permit,
 } from './agent.ts'
 import { blocksTripAction } from './utterance.ts'
+import { selectedTrips } from './candidates.ts'
 import { plan } from './api.ts'
 import { type CaptureLookup } from './lookup.ts'
 import { endpointLabels, locationLabel } from './places.ts'
@@ -62,7 +63,8 @@ function SuggestionCard({
   const { now, originals, lookups } = host.env
   const eligible = () => {
     if (batch.lookupId && !lookups?.some((l) => l.id === batch.lookupId)) return
-    if (data.savedId && !originals?.some((r) => r.journey.id === data.savedId)) return
+    if (data.savedId && !selectedTrips(originals ?? []).some((r) => r.journey.id === data.savedId))
+      return
     const result = evaluateBatch(batch, preference, host.env)
     if (!result || result.best.r.journey.id !== data.best.r.journey.id) return
     return { ...data, ...result }
@@ -396,7 +398,7 @@ export function useTripAgent(host: AgentHost, initialQuestion = '', confirmedInd
         initial={explicit}
         now={host.env.now}
         pick={host.onward}
-        saved={host.env.originals ?? []}
+        saved={selectedTrips(host.env.originals ?? [])}
       />
     )
   } else if (directions) {

@@ -15,7 +15,7 @@ import { reserveSearch, acceptSearch } from './lookupOrder.ts'
 import { readablePlan, validChanges } from './records.ts'
 import { databaseName, belongsHere } from './scope.ts'
 import { readConsent, reconcileChoices } from './placeConsent.ts'
-import { newerEvidence, reconcilePreviews } from './candidates.ts'
+import { newerEvidence, reconcilePreviews, applyRevision, type Revision } from './candidates.ts'
 import { sameService } from './identity.ts'
 import { isFresh } from './utils.ts'
 import { openDB, type DBSchema, type IDBPTransaction } from 'idb'
@@ -182,6 +182,36 @@ async function alreadySaved(tx: Write, journey: Journey, now: number) {
   return !shouldClean(saved, now, cleanup)
 }
 
+// Only inspect the at most two retained sets for the same pair. Read them
+// even if the new set will replace one: a supplement may carry a stale row.
+async function matchingPreviews(
+  tx: Write,
+  rows: Lookup[],
+  draft: LookupDraft,
+  row: Lookup,
+  now: number,
+) {
+  const peers = new Map<string, Extract<LookupDraft, { mode: 'transit' }>>()
+  if (row.detour || draft.mode !== 'transit') return peers
+  const state = tx.objectStore('state')
+  for (const prior of rows) {
+    if (!sameLookup(prior, row)) continue
+    const old = decodeLookup(parse(await state.get(payloadKey(prior.id))))
+    if (old?.mode !== 'transit') continue
+    peers.set(prior.id, old)
+    draft.routes = reconcilePreviews(draft.routes, old.routes, now)
+  }
+  return peers
+}
+
+function indexRevisions(row: Lookup, draft: LookupDraft) {
+  if (draft.mode !== 'transit') return
+  const revisions = draft.routes.flatMap(({ journey, checkedAt, changes }) =>
+    checkedAt === undefined ? [] : [{ id: journey.id, checkedAt, changes }],
+  )
+  if (revisions.length) row.revisions = revisions
+}
+
 export async function saveLookup(id: string, raw: LookupDraft, now = Date.now(), detour?: string) {
   const data = decodeLookup(raw)
   if (!data || !Number.isSafeInteger(now) || now < 0) return false
@@ -194,6 +224,9 @@ export async function saveLookup(id: string, raw: LookupDraft, now = Date.now(),
   }
   const row = describeLookup(id, data, now, await nextView(tx), detour)
   const existing = await getIndex(tx)
+  const peers = await matchingPreviews(tx, existing, data, row, now)
+  if (peers.size) row.lastArrival = describeLookup(id, data, now, row.viewOrder, detour).lastArrival
+  indexRevisions(row, data)
   // Store at most one earlier, genuinely different transit batch. Keep the
   // existing global cap and order, and do not duplicate payloads in the index.
   const keep = [row]
@@ -205,12 +238,15 @@ export async function saveLookup(id: string, raw: LookupDraft, now = Date.now(),
       continue
     }
     if (!compare || data.mode !== 'transit') continue
-    const old = decodeLookup(parse(await state.get(payloadKey(prior.id))))
-    if (old?.mode !== 'transit' || sameDepartures(old.routes, data.routes)) continue
+    const old = peers.get(prior.id)
+    if (!old || sameDepartures(old.routes, data.routes)) continue
     if (old.routes.length === 1 && (await alreadySaved(tx, old.routes[0].journey, now))) continue
     const reconciled = reconcilePreviews(old.routes, data.routes, now)
-    if (reconciled.some((route, i) => route !== old.routes[i]))
-      await state.put(JSON.stringify({ ...old, routes: reconciled }), payloadKey(prior.id))
+    if (reconciled.some((route, i) => route !== old.routes[i])) {
+      const updated = { ...old, routes: reconciled }
+      await state.put(JSON.stringify(updated), payloadKey(prior.id))
+      indexRevisions(prior, updated)
+    }
     keep.push(prior)
     compare = false
   }
@@ -335,10 +371,15 @@ export async function remember(
   }
   // Match while holding the write transaction. Two tabs choosing the same departure
   // cannot create two records, and a different service never inherits the reminder.
-  if (journey.replaces && !(await savedTrip(tx, journey.replaces))) {
+  const parent = journey.replaces ? await savedTrip(tx, journey.replaces) : undefined
+  if (journey.replaces && !parent) {
     await tx.done
     throw new LookupGone()
   }
+  // A replacement always points back to the first leg of this decision,
+  // even if the same two alternatives are chosen repeatedly.
+  const rootId = parent?.plan.replaces
+  const original = rootId && (await savedTrip(tx, rootId)) ? rootId : journey.replaces
   let old = await plans.get(journey.id)
   if (old !== undefined && !(await savedTrip(tx, journey.id, old))) {
     await tx.done
@@ -350,31 +391,34 @@ export async function remember(
     await tx.done
     throw new LookupGone()
   }
-  // Reuse the original timetable when the passenger has already saved
-  // the alternative. The return target belongs to this switch, not that search.
-  if (old && journey.replaces && old.id !== journey.replaces && old.replaces !== journey.replaces) {
-    old = { ...old, replaces: journey.replaces }
+  const chosenId = old?.id ?? journey.id
+  const returnTo = original === chosenId ? undefined : original
+  if (old && parent && old.replaces !== returnTo) {
+    old = { ...old, replaces: returnTo }
     await plans.put(old, old.id)
   }
-  const selected = old ? readJourney(old) : journey
+  const selected = old ? readJourney(old) : parent ? { ...journey, replaces: returnTo } : journey
   if (!old) await plans.add({ ...selected, platformSchema: 2 }, selected.id)
   const before = metadata(await state.get(metaKey(selected.id)))
   // The caller may have been displaying this search in another tab since
   // before its evidence changed. Read the latest check under the same lock.
-  const revised =
+  const current =
     snapshot?.checkedAt && snapshot.checkedAt <= now
-      ? newerEvidence({ journey, changes: changes ?? [] }, snapshot)
+      ? applyRevision(
+          { journey, changes: changes ?? [] },
+          { id: journey.id, checkedAt: snapshot.checkedAt, changes: snapshot.changes },
+        )
       : undefined
-  let incoming = revised?.changes ?? changes
+  let incoming = current?.changes ?? changes
   let observedAt = now
-  if (!old && revised) await state.put(String(revised.at), checkedKey(selected.id))
+  if (!old && current?.checkedAt) await state.put(String(current.checkedAt), checkedKey(selected.id))
   if (old && old.source === 'live' && incoming) {
     const prior = {
       journey: selected,
       changes: before?.changes ?? [],
       checkedAt: readCheck(await state.get(checkedKey(old.id))),
     }
-    const update = newerEvidence(prior, { journey, changes: incoming, checkedAt: revised?.at })
+    const update = newerEvidence(prior, { journey, changes: incoming, checkedAt: current?.checkedAt })
     if (!update || update.at > now) incoming = undefined
     else {
       const { at } = update
@@ -807,11 +851,23 @@ export type Library = Awaited<ReturnType<typeof library>>
 
 // A completed check can have no predicted times. Do not lose its timestamp
 // when projecting immutable journeys into results for the list and assistant.
-export function originalResults({ history, meta }: Pick<Library, 'history' | 'meta'>): Result[] {
-  return history.map((journey) => {
+export function originalResults({
+  history,
+  meta,
+  lookups = [],
+  companion,
+}: Pick<Library, 'history' | 'meta'> & Partial<Pick<Library, 'lookups' | 'companion'>>) {
+  const saved = history.map((journey) => {
     const { changes, checkedAt } = meta[journey.id]
     return { journey, changes, checkedAt }
   })
+  const revisions = new Map<string, Revision>()
+  for (const row of [...lookups, companion]) {
+    for (const patch of row?.revisions ?? []) {
+      if ((revisions.get(patch.id)?.checkedAt ?? -1) < patch.checkedAt) revisions.set(patch.id, patch)
+    }
+  }
+  return { saved, revisions }
 }
 
 // The UI calls these only after per-trip consent. No GPS or consent flags on disk.

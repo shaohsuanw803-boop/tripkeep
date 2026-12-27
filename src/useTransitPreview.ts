@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { choicesWithEvidence } from './candidates.ts'
+import { choicesWithEvidence, type Evidence } from './candidates.ts'
 import { DEMO_NOW } from './demo.ts'
 import { rank, paceForService, type Preference } from './ranking.ts'
 import type { TransitBatch } from './transitSearch.ts'
-import type { Journey, Result } from './types.ts'
+import type { Journey } from './types.ts'
 
 /** The live order can change independently of the line currently under the pointer.
  * Inspecting a row must never select or overwrite the passenger's saved trip. */
 export function useTransitPreview(
   batch: TransitBatch | null,
-  history: Result[],
+  history: Evidence,
   pref: Preference,
   base?: Journey,
   pace?: number,

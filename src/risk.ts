@@ -138,9 +138,9 @@ export function assess(
     const { start, legIndex, walkMin } = ride
     if (targetIndex !== undefined && legIndex !== targetIndex) continue
     const previous = rides[i - 1]
-    // A past connection can be skipped only if the inbound ride and walk
+    // A past connection can be skipped only if the inbound ride, walk and entry
     // could have reached it. The clock alone cannot repair a broken transfer.
-    if (start <= now && (!previous || previous.end + walkMin * MINUTE <= start)) continue
+    if (start <= now && (!previous || previous.end + (walkMin + ENTRY_MIN) * MINUTE <= start)) continue
     const base = previous ? Math.max(now, previous.end) : now
     const margin = Math.floor((start - base) / MINUTE) - walkMin - ENTRY_MIN
     if (critical && critical.margin !== null && margin >= critical.margin) continue

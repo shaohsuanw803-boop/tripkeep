@@ -90,6 +90,6 @@ export function useLibrary(initial: Library, failed: boolean) {
     },
     [sync, failure],
   )
-  const past = useMemo(() => originalResults(lib), [lib])
-  return { lib, warning, failure, commit, sync, capture, lostPreview, past }
+  const evidence = useMemo(() => originalResults(lib), [lib])
+  return { lib, warning, failure, commit, sync, capture, lostPreview, past: evidence.saved, evidence }
 }

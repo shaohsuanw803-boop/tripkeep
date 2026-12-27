@@ -83,6 +83,8 @@ const row = v.object({
   lastArrival: epoch,
   viewOrder: number,
   dismissed: v.boolean(),
+  // Corrections only. Geometry and station names stay in the full snapshot.
+  revisions: v.optional(v.array(v.object({ id: text, checkedAt: epoch, changes: v.array(change) }))),
   detour: v.optional(text),
 })
 export type Lookup = v.InferOutput<typeof row>

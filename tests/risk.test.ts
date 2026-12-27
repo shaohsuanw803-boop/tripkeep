@@ -361,3 +361,19 @@ test('a missed connection stays impossible after the late inbound arrives, even 
   assert.equal(assess(trip, [...updates, feasible], at(1)).level, 'ok')
   assert.equal(assess(trip, [], at(1)).legIndex, 2, 'an ordinary completed connection can drop out')
 })
+
+test('a transfer still requires its entry minute when the departure time passes', () => {
+  const trip: Journey = {
+    ...example(),
+    source: 'live',
+    legs: [leg('tram', -10, -4), leg('bus', 0, 7), leg('tram', 15, 25)],
+  }
+  const checks: Change[] = [{ index: 0, status: 'updated', end: now - 30000, checkedAt: at(-1) }]
+  for (const atTime of [at(-1), now - 1, now, now + 1]) {
+    const r = assess(trip, checks, atTime)
+    assert.equal(r.level, 'miss')
+    assert.equal(r.legIndex, 1)
+    assert.equal(r.boarding?.entryMin, 1)
+  }
+  assert.equal(assess(trip, [{ ...checks[0], end: at(-1) }], now).legIndex, 2)
+})
