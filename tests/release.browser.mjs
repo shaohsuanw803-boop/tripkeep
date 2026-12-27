@@ -4,6 +4,7 @@ import { preview } from 'vite'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { access } from 'node:fs/promises'
+import manifest from '../package.json' with { type: 'json' }
 
 // Smoke-test the actual public build in a new profile. Never touch a commuter's browser.
 // Use after a clean npm run build, with no VITE_PROJECT_CONTACT configured.
@@ -111,6 +112,8 @@ try {
           small.risk < 568 &&
           !small.overflow,
       )
+      await p.goto(origin + '/?view=settings')
+      assert.equal(await p.locator('.appVersion').innerText(), 'Tripkeep · ' + manifest.version)
       assert.deepEqual(bad, [])
       assert.deepEqual(errs, [])
       console.log(

@@ -1,3 +1,4 @@
+import { version } from '../package.json'
 import { tr, changeLanguage, language } from './language.ts'
 import {
   History,
@@ -390,7 +391,7 @@ export function Settings({
           </a>
         )}
       </details>
-      <p className="appVersion">Tripkeep · 3.0.0</p>
+      <p className="appVersion">Tripkeep · {version}</p>
     </>
   )
 }
