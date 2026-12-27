@@ -297,7 +297,10 @@ function App({
   const editDraft = useRef<Draft | undefined>(restored.edit)
   const [editSignal, startEditing] = useState(0)
   const expectedFollow = useRef<string | null>(null)
-  const past = history.map((h) => ({ journey: h, changes: lib.meta[h.id].changes }))
+  const past = history.map((journey) => {
+    const { changes, checkedAt } = lib.meta[journey.id]
+    return { journey, changes, checkedAt }
+  })
   function enterDemo(view?: 'history') {
     if (!demoMode)
       stashForDemo({
@@ -1297,8 +1300,8 @@ function App({
                                 {tr('Original trip', '返回原行程')}
                               </button>
                               {followed === replaced.id && (
-                                <span>
-                                  {tr('Alerts are still on the original trip.', '提醒仍在原行程')}
+                                <span role="status">
+                                  {tr('Alerts paused here', '原行程提醒已暂停')}
                                 </span>
                               )}
                             </div>
@@ -1587,6 +1590,7 @@ function App({
 async function mount() {
   let initial: Session = {
       history: [],
+      unreadable: 0,
       lookups: [],
       companion: undefined,
       favorites: [],

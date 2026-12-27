@@ -2,15 +2,41 @@ import type { Result } from './types.ts'
 import { preserveEvidence } from './observations.ts'
 import { sameService } from './identity.ts'
 
-/** Combine only precisely identified services. Keep the new query's ID until the
- * passenger selects it. Saving then resolves the canonical ID in a transaction.
- * This keeps opening the comparison read-only, even when history already exists. */
+/** A completed check with no estimate is newer information too. Never use
+ * the time of a click or a re-render to date an existing prediction. */
+export function lastCheck({ journey, changes, checkedAt }: Result) {
+  return Math.max(journey.savedAt, checkedAt ?? 0, ...changes.map((c) => c.checkedAt))
+}
+
+/** Resolve freshness before combining evidence. The same decision is made
+ * when comparing, answering and rechecking inside the write transaction. */
+export function newerEvidence(prior: Result, incoming: Result) {
+  const before = lastCheck(prior)
+  const at =
+    incoming.checkedAt ??
+    (incoming.changes.length
+      ? Math.max(...incoming.changes.map((c) => c.checkedAt))
+      : incoming.journey.savedAt)
+  if (!Number.isFinite(at) || at <= before) return
+  const original = new Map(prior.changes.map((c) => [c.index, c]))
+  const changes = incoming.changes.flatMap((c) =>
+    c.checkedAt > before ? c : (original.get(c.index) ?? []),
+  )
+  return { at, changes }
+}
+
+/** Keep the immutable timetable and the query's own ID. Selecting a candidate
+ * resolves that temporary ID to the stored service during the transaction. */
 function contextualize(incoming: Result, prior: Result): Result {
-  const at = incoming.journey.savedAt
-  const checked = Math.max(0, ...prior.changes.map((c) => c.checkedAt))
-  const changes =
-    checked > at ? prior.changes : preserveEvidence(prior.journey, prior.changes, incoming.changes, at)
-  return { journey: { ...prior.journey, id: incoming.journey.id, savedAt: at }, changes }
+  const update = newerEvidence(prior, incoming)
+  const changes = update
+    ? preserveEvidence(prior.journey, prior.changes, update.changes, update.at)
+    : prior.changes
+  return {
+    journey: { ...prior.journey, id: incoming.journey.id, savedAt: incoming.journey.savedAt },
+    checkedAt: update?.at ?? lastCheck(prior),
+    changes,
+  }
 }
 export function choicesWithEvidence(primary: Result[], extra: Result[] | null, history: Result[]) {
   const merged: Result[] = []

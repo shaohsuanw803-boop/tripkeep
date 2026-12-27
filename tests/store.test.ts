@@ -1,6 +1,9 @@
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import test, { afterEach } from 'node:test'
+import { choicesWithEvidence } from '../src/candidates.ts'
+import { rank, defaultPreference } from '../src/ranking.ts'
+import { evaluateBatch } from '../src/agent.ts'
 import { openDB } from 'idb'
 import {
   clearTrips,
@@ -291,4 +294,113 @@ test('a repeated transfer can update one ride without rolling back the other', a
   assert.deepEqual(merged.journey, j)
   assert.deepEqual(merged.changes, [cancellation, next])
   assert.deepEqual((await library(at + 5000)).meta[j.id].changes, [cancellation, next])
+})
+
+test('a later timetable-only response clears a stale estimate before selection in both views', async () => {
+  const j = liveService()
+  const t = j.savedAt
+  await remember(j, [], t)
+  const ticket = await secondTab.startRefresh(j.id)
+  await secondTab.updateTrip(j.id, { ticket, changes: [] }, t + 3000)
+  const lib = await library(t + 4000)
+  const originals = lib.history.map((journey) => ({ journey, ...lib.meta[journey.id] }))
+  const pending = (stamp: number) => ({
+    journey: { ...j, id: 'pending', savedAt: stamp },
+    changes: [{ index: 0, status: 'updated' as const, checkedAt: stamp, end: j.legs[0].end + 600000 }],
+  })
+  for (const age of [2000, 3000, 4000]) {
+    const current = pending(t + age)
+    const when = t + 5000
+    const merged = choicesWithEvidence([current], null, originals)
+    const list = rank(merged, defaultPreference, when)
+    const card = evaluateBatch({ routes: [current] }, defaultPreference, {
+      now: when,
+      preference: defaultPreference,
+      online: false,
+      favorites: [],
+      originals,
+      read: async () => undefined,
+    })
+    for (const entry of [list.best, card?.best]) {
+      assert.equal(
+        entry?.arrival,
+        j.legs[0].end + (age > 3000 ? 600000 : 0),
+        'list and assistant must agree on the latest check',
+      )
+      assert.equal(entry?.predicted, age > 3000)
+    }
+    const saved = await remember(current.journey, current.changes, when)
+    assert.equal(saved.changes.length, age > 3000 ? 1 : 0)
+    assert.equal(saved.journey.savedAt, j.savedAt)
+  }
+})
+
+test('a partial candidate cannot reintroduce older data on another leg', async () => {
+  const j = liveService(),
+    at = j.savedAt
+  const ride = j.legs[0]
+  j.legs.push({ ...ride, tripId: 'second', route: '2', start: at + 1500000, end: at + 2000000 })
+  const original: Change = { index: 0, status: 'cancelled', checkedAt: at + 2000 }
+  const stale: Change = { index: 0, status: 'updated', checkedAt: at + 1000, start: ride.start }
+  const newer: Change = {
+    index: 1,
+    status: 'updated',
+    checkedAt: at + 4000,
+    start: j.legs[1].start + 60000,
+  }
+  const candidate = { journey: { ...j, id: 'pending', savedAt: at + 5000 }, changes: [stale, newer] }
+  await remember(j, [original], at + 2000)
+  const [compared] = choicesWithEvidence([candidate], null, [{ journey: j, changes: [original] }])
+  const selected = await remember(candidate.journey, candidate.changes, at + 6000)
+  assert.deepEqual(compared.changes, selected.changes)
+  assert.equal(compared.changes[0].status, 'cancelled')
+})
+
+test('a damaged journey cannot hide a healthy one or block follow, refresh and repeated search', async () => {
+  const j = liveService(),
+    t = j.savedAt
+  await remember(j, [], t)
+  const db = await openDB('tripkeep-local', 1)
+  const broken = { id: 'broken', source: 'live', savedAt: t }
+  try {
+    await db.put('plans', broken, 'broken')
+    await db.put('state', 'broken', 'last')
+    await db.put('state', 'broken', 'followed')
+    const lib = await secondTab.library(t + 500)
+    assert.deepEqual(lib.history, [j])
+    assert.equal(lib.unreadable, 1)
+    assert.equal(lib.selected?.id, j.id)
+    assert.equal(lib.followed, undefined)
+    assert.deepEqual((await restore()).history, [j])
+    assert.equal(await secondTab.selectExisting('broken'), false)
+    assert.equal(await follow(j.id, null), true)
+    assert.equal(await secondTab.startRefresh('broken'), undefined)
+    assert.equal(await secondTab.updateTrip('broken', { changes: [] }, t + 1000), undefined)
+    const saved = await remember({ ...j, id: 'later', savedAt: t + 900 }, [], t + 1000)
+    assert.equal(saved.journey.id, j.id)
+    const next = { ...j, id: 'another', legs: j.legs.map((leg) => ({ ...leg, tripId: 'unrelated' })) }
+    await secondTab.remember(next, [], t + 1000)
+    assert.equal((await library(t + 1500)).history.length, 2)
+    assert.deepEqual(await db.get('plans', 'broken'), broken)
+  } finally {
+    db.close()
+  }
+})
+
+test('history skips missing geometry, non-objects and mismatched keys without deleting the records', async () => {
+  const j = liveService()
+  await remember(j, [], j.savedAt)
+  const db = await openDB('tripkeep-local', 1)
+  try {
+    await db.put('plans', null, 'empty')
+    await db.put('plans', { ...j, id: 'missing', legs: [{ ...j.legs[0], from: null }] }, 'missing')
+    await db.put('plans', { ...j, id: 'walk', legs: [{ ...j.legs[0], mode: 'walk' }] }, 'walk')
+    await db.put('plans', j, 'different-key')
+    const lib = await library(j.savedAt + 1)
+    assert.deepEqual(lib.history, [j])
+    assert.equal(lib.unreadable, 4)
+    assert.equal(await db.count('plans'), 5)
+  } finally {
+    db.close()
+  }
 })

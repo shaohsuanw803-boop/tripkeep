@@ -110,7 +110,7 @@ export function RouteRow({
           {overnight(j, displayEnd) && <small>{tr('Next day ', '次日')} </small>}
           {time(displayEnd)}{' '}
           <small>
-            {warning
+            {warning || (j.source === 'live' && !item.predicted)
               ? tr('Scheduled', '原定到达')
               : displayEnd !== arrival
                 ? tr('Expected', '预计到达')

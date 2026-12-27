@@ -189,6 +189,8 @@ export async function checkEnglish(browser, origin) {
     assert.equal(await card.locator('ol li').count(), 3)
     await card.locator('summary').click()
     await change.click()
+    await button('Original trip').waitFor()
+    assert.match(await p.locator('.originalLink').innerText(), /Alerts paused/)
     await button('Original trip').click()
     await p.locator('.waitOpen').waitFor()
     assert.deepEqual(

@@ -1,6 +1,7 @@
 import { tr } from './language.ts'
 import * as v from 'valibot'
 import type { Library } from './store.ts'
+import { text, number, epoch, point, path, journey, change } from './records.ts'
 import { belongsHere } from './scope.ts'
 import { samePoint } from './shortcuts.ts'
 import { shouldClean, tripState, type Cleanup } from './retention.ts'
@@ -11,59 +12,9 @@ import { day, time } from './utils.ts'
 
 // Store only confirmed routing results. v.object drops fields outside this list
 // (including utterances, typed aliases, query strings and personal walking speed).
-const text = v.string()
-const number = v.pipe(v.number(), v.finite())
-const epoch = v.pipe(number, v.minValue(0), v.maxValue(8.64e15))
-const latitude = v.pipe(number, v.minValue(-90), v.maxValue(90))
-const longitude = v.pipe(number, v.minValue(-180), v.maxValue(180))
-const point = v.object({
-  name: text,
-  lat: latitude,
-  lon: longitude,
-  id: v.optional(text),
-  detail: v.optional(text),
-})
-const path = v.array(v.tuple([longitude, latitude]))
-const leg = v.object({
-  from: point,
-  to: point,
-  mode: v.picklist(['walk', 'bus', 'train', 'tram']),
-  start: epoch,
-  end: epoch,
-  distance: number,
-  route: text,
-  direction: text,
-  tripId: v.optional(text),
-  platform: v.optional(text),
-  platformSource: v.optional(v.picklist(['scheduled', 'unverified'])),
-  stops: v.array(point),
-  path,
-})
-const observation = {
-  index: v.pipe(number, v.integer(), v.minValue(0)),
-  status: v.picklist(['updated', 'cancelled', 'skipped', 'unknown']),
-  start: v.optional(epoch),
-  end: v.optional(epoch),
-  checkedAt: epoch,
-  platform: v.optional(text),
-  scheduledPlatform: v.optional(text),
-}
-const change = v.object({
-  ...observation,
-  previous: v.optional(v.object(observation)),
-  lastPlatform: v.optional(v.object({ platform: text, checkedAt: epoch })),
-})
 const result = v.pipe(
   v.object({
-    journey: v.object({
-      id: text,
-      source: v.picklist(['demo', 'live']),
-      from: point,
-      to: point,
-      savedAt: epoch,
-      timeBasis: v.optional(v.literal('schedule-v1')),
-      legs: v.pipe(v.array(leg), v.nonEmpty()),
-    }),
+    journey,
     changes: v.array(change),
   }),
   v.check(

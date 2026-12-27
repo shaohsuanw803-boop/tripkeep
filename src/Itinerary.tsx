@@ -226,7 +226,8 @@ export default function Itinerary({
   const title =
     revised || enRoute
       ? tr('Expected arrival', '预计到达')
-      : ['miss', 'skipped', 'cancelled', 'ended', 'unknown'].includes(risk.level)
+      : (!isDemo && estimate === undefined) ||
+          ['miss', 'skipped', 'cancelled', 'ended', 'unknown'].includes(risk.level)
         ? tr('Scheduled arrival', '原定到达')
         : tr('Arrival', '到达')
   return (

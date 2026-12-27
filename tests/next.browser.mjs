@@ -454,6 +454,7 @@ async function checkForecast(browser, origin) {
     await btn('改乘 72 路').waitFor()
     await click('改乘 72 路')
     await btn('返回原行程').waitFor()
+    assert.match(await p.locator('.originalLink').innerText(), /原行程提醒已暂停/)
     assert.equal(requests.trip.length, 2)
     assert.equal(requests.trip[1].searchParams.get('tripId'), state.board.stopTimes[1].tripId)
     assert.match(await p.locator('.rideSummary').innerText(), /电车 72/)

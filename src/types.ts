@@ -46,4 +46,9 @@ export type Change = Observation & {
   /** A later time prediction without a track must not refresh an earlier track's timestamp. */
   lastPlatform?: { platform: string; checkedAt: number; scheduledPlatform?: string }
 }
-export type Result = { journey: Journey; changes: Change[] }
+export type Result = {
+  journey: Journey
+  changes: Change[]
+  /** A completed refresh may yield timetable only. Separate from the original snapshot. */
+  checkedAt?: number
+}

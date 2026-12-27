@@ -136,8 +136,11 @@ export function assess(
   let critical: Assessment | undefined
   for (const [i, ride] of rides.entries()) {
     const { start, legIndex, walkMin } = ride
-    if (start <= now || (targetIndex !== undefined && legIndex !== targetIndex)) continue
+    if (targetIndex !== undefined && legIndex !== targetIndex) continue
     const previous = rides[i - 1]
+    // Ignore past boardings, except when the inbound ride is still due.
+    // Crossing the connection's departure cannot make that transfer viable.
+    if (start <= now && (!previous || previous.end <= now)) continue
     const base = previous ? Math.max(now, previous.end) : now
     const margin = Math.floor((start - base) / MINUTE) - walkMin - ENTRY_MIN
     if (critical && critical.margin !== null && margin >= critical.margin) continue

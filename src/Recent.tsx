@@ -285,14 +285,26 @@ export function Recent({
           </button>
         </div>
       )}
+      {lib.unreadable > 0 && (
+        <p role="status" className="notice">
+          {tr(
+            lib.unreadable === 1
+              ? '1 saved trip could not be loaded. It remains on this device.'
+              : lib.unreadable + ' saved trips could not be loaded. They remain on this device.',
+            '有 ' + lib.unreadable + ' 条行程无法载入，原记录仍保留在本机。',
+          )}
+        </p>
+      )}
       {!rows.length && (
         <div className="emptyRecent">
-          <p className="empty">
-            {tr(
-              'No trips yet. Search for a route to save it here.',
-              '还没有最近行程。查到路线后，方案会自动存到这里。',
-            )}
-          </p>
+          {!lib.unreadable && (
+            <p className="empty">
+              {tr(
+                'No trips yet. Search for a route to save it here.',
+                '还没有最近行程。查到路线后，方案会自动存到这里。',
+              )}
+            </p>
+          )}
           <p className="muted">
             {demo
               ? tr('Only demo trips appear here.', '这里仅显示演示记录。')

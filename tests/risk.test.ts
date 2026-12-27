@@ -1,6 +1,8 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { assess, alertKey, startPace } from '../src/risk.ts'
+import { rank, defaultPreference } from '../src/ranking.ts'
+import { evaluateBatch } from '../src/agent.ts'
 import type { Change, Journey, Leg } from '../src/types.ts'
 
 const minute = 60_000
@@ -297,4 +299,44 @@ test('a focused boarding check uses the same walking and entry rules without sel
   assert.equal(passed.level, 'unknown')
   assert.equal(passed.legIndex, 1)
   assert.equal(passed.boarding, undefined)
+})
+
+test('an impossible transfer stays out of both shortlists across the connecting departure', () => {
+  const delayed: Journey = {
+    ...example(),
+    id: 'change',
+    source: 'live',
+    legs: [leg('tram', -8, -5), leg('bus', 0, 10)],
+  }
+  const first: Change = { index: 0, status: 'updated', start: at(4), end: at(7), checkedAt: at(-1) }
+  const direct = { ...delayed, id: 'direct', legs: [leg('tram', 10, 22)] }
+  const routes = [
+    { journey: delayed, changes: [first] },
+    { journey: direct, changes: [] },
+  ]
+  for (const clock of [now - 1000, now, now + 1000]) {
+    const view = rank(routes, defaultPreference, clock)
+    assert.deepEqual(
+      view.ordered.map((o) => o.r.journey.id),
+      ['direct'],
+      String(clock - now),
+    )
+    assert.equal(view.warnings[0].r.journey.id, 'change')
+    const assistant = evaluateBatch({ routes }, defaultPreference, {
+      now: clock,
+      preference: defaultPreference,
+      favorites: [],
+      online: false,
+      read: async () => undefined,
+    })
+    assert.equal(assistant?.best.r.journey.id, 'direct')
+    assert.equal(assess(delayed, [first], clock).level, 'miss')
+    assert.equal(assess(delayed, [first], clock, undefined, undefined, 0).legIndex, 0)
+  }
+  // A new prediction can make the transfer possible again.
+  const recovery: Change = { index: 1, status: 'updated', start: at(10), end: at(20), checkedAt: now }
+  assert.equal(
+    rank([{ journey: delayed, changes: [first, recovery] }], defaultPreference, now).best?.r.journey.id,
+    'change',
+  )
 })
